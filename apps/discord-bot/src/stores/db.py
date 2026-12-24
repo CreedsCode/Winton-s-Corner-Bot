@@ -15,6 +15,7 @@ def get_connection() -> sqlite3.Connection:
 def init_db():
     """Initialize all database tables."""
     with get_connection() as connection:
+        connection.execute("BEGIN")
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS temporary_voice_channels (
@@ -33,10 +34,22 @@ def init_db():
                 user_id INTEGER NOT NULL,
                 had_view_channel BOOLEAN NOT NULL,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                expires_at TEXT NOT NULL,
                 PRIMARY KEY (guild_id, channel_id, user_id)
             )
             """
         )
+        columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(temporary_invites)")
+        }
+        if "expires_at" not in columns:
+            connection.execute("ALTER TABLE temporary_invites ADD COLUMN expires_at TEXT")
+            connection.execute(
+                """
+                UPDATE temporary_invites
+                SET expires_at = strftime('%Y-%m-%dT%H:%M:%f+00:00', created_at, '+10 minutes')
+                """
+            )
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS quick_channel_config (

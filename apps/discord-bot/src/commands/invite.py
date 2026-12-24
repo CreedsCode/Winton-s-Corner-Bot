@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timedelta, timezone
 
 import discord
 from discord.ext import commands
@@ -18,13 +19,13 @@ class Invite(commands.Cog):
     async def _restore_temporary_invites(self):
         """Restore temporary invites from database on bot startup."""
         rows = invite_store.get_all_temporary_invites()
-        for guild_id, channel_id, user_id, had_view_channel in rows:
+        for guild_id, channel_id, user_id, _, expires_at in rows:
             expiration_task = asyncio.create_task(
                 self.expire_temporary_voice_invite(
                     guild_id=guild_id,
                     channel_id=channel_id,
                     user_id=user_id,
-                    duration_minutes=TEMP_INVITE_DURATION_MINUTES 
+                    expires_at=datetime.fromisoformat(expires_at)
                 )
             )
             key = (guild_id, channel_id, user_id)
@@ -83,9 +84,11 @@ class Invite(commands.Cog):
         finally:
             invite_store.remove_temporary_invite(guild_id, channel_id, user_id)
 
-    async def expire_temporary_voice_invite(self, guild_id: int, channel_id: int, user_id: int, duration_minutes: int):
+    async def expire_temporary_voice_invite(
+        self, guild_id: int, channel_id: int, user_id: int, expires_at: datetime
+    ):
         try:
-            await asyncio.sleep(60 * duration_minutes)
+            await asyncio.sleep(max(0, (expires_at - datetime.now(timezone.utc)).total_seconds()))
         except asyncio.CancelledError:
             return
 
@@ -93,12 +96,12 @@ class Invite(commands.Cog):
             guild_id=guild_id,
             channel_id=channel_id,
             user_id=user_id,
-            reason=f"Temporary access expired after {duration_minutes} minutes."
+            reason="Temporary access expired."
         )
 
     @commands.Cog.listener()
     async def on_voice_state_update(self, member: discord.Member, before: discord.VoiceState, after: discord.VoiceState):
-        if after.channel is None:
+        if after.channel is None or before.channel == after.channel:
             return
 
         await self.revoke_temporary_voice_invite(
@@ -146,10 +149,12 @@ class Invite(commands.Cog):
         existing_invite = self.temporary_voice_invites.get(key)
 
         existing_overwrite = voice_channel.overwrites.get(user)
-        had_view_channel = existing_overwrite is not None and existing_overwrite.view_channel is True
-
-        if existing_invite is not None and not existing_invite.done():
-            existing_invite.cancel()
+        previous_view_channel = invite_store.get_temporary_invite(ctx.guild.id, voice_channel.id, user.id)
+        had_view_channel = (
+            previous_view_channel
+            if previous_view_channel is not None
+            else existing_overwrite is not None and existing_overwrite.view_channel is True
+        )
 
         updated_overwrite = (
             discord.PermissionOverwrite.from_pair(*existing_overwrite.pair())
@@ -177,14 +182,20 @@ class Invite(commands.Cog):
             )
             return
 
-        invite_store.add_temporary_invite(ctx.guild.id, voice_channel.id, user.id, had_view_channel)
+        expires_at = datetime.now(timezone.utc) + timedelta(minutes=duration_minutes)
+        invite_store.add_temporary_invite(
+            ctx.guild.id, voice_channel.id, user.id, had_view_channel, expires_at.isoformat()
+        )
+
+        if existing_invite is not None and not existing_invite.done():
+            existing_invite.cancel()
 
         expiration_task = asyncio.create_task(
             self.expire_temporary_voice_invite(
                 guild_id=ctx.guild.id,
                 channel_id=voice_channel.id,
                 user_id=user.id,
-                duration_minutes=duration_minutes
+                expires_at=expires_at
             )
         )
         self.temporary_voice_invites[key] = expiration_task
