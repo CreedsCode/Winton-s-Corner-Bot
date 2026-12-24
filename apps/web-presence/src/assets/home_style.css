@@ -209,6 +209,36 @@ nav a:hover {
     color: var(--primary);
 }
 
+/* ── Rules ── */
+.rules-list {
+    padding-left: 1.5rem;
+    font-size: 1.2rem;
+}
+
+.rules-list li {
+    padding: 6px 0;
+    border-bottom: 1px dashed var(--border);
+}
+
+.rules-list li:last-child {
+    border-bottom: none;
+}
+
+.rules-list li::marker {
+    color: var(--primary);
+}
+
+.rules-list a {
+    color: var(--teal);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.rules-list a:hover,
+.rules-list a:focus-visible {
+    color: var(--primary);
+}
+
 /* ── Voice Channels ── */
 .channels-list {
     display: flex;
