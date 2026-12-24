@@ -1,10 +1,9 @@
 # Winton-s-Corner-Bot
 
-A Discord bot with Overwatch leaderboard tracking and invite conversion analytics.
+A Discord bot with dynamic voice channels and invite conversion analytics.
 
 ## Features
 
-- 🏆 Overwatch leaderboard tracking
 - 📊 Discord invite conversion tracking with PostHog analytics
 - 🎤 Dynamic voice channel creation
 - 📈 Real-time conversion metrics
@@ -94,7 +93,6 @@ The bot automatically tracks when users join via specific Discord invites and se
 ## MongoDB Collections
 
 - `invite_joins`: Stores all member joins with invite information
-- Other collections used by leaderboard features
 
 ## Development
 

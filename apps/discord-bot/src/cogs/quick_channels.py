@@ -1,0 +1,84 @@
+import discord
+from discord.ext import commands
+
+from stores import config_store, quick_channel_store
+
+
+class QuickChannels(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self._startup_cleanup_done = False
+
+    async def _cleanup_stale_quick_channels(self):
+        for guild_id, channel_id in quick_channel_store.get_all_quick_channels():
+            guild = self.bot.get_guild(guild_id)
+            if guild is None:
+                quick_channel_store.remove_quick_channel(guild_id, channel_id)
+                continue
+
+            channel = guild.get_channel(channel_id)
+            if channel is not None:
+                continue
+
+            try:
+                await guild.fetch_channel(channel_id)
+            except discord.NotFound:
+                quick_channel_store.remove_quick_channel(guild_id, channel_id)
+            except discord.Forbidden:
+                pass
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        if self._startup_cleanup_done:
+            return
+
+        await self._cleanup_stale_quick_channels()
+        self._startup_cleanup_done = True
+
+    @commands.Cog.listener()
+    async def on_voice_state_update(self, member: discord.Member, before: discord.VoiceState, after: discord.VoiceState):
+        if before.channel is not None:
+            previous_channel = before.channel
+            if (
+                len(previous_channel.voice_states) == 0
+                and quick_channel_store.is_quick_channel(member.guild.id, previous_channel.id)
+            ):
+                try:
+                    await previous_channel.delete(reason='Quick channel is empty.')
+                except discord.NotFound:
+                    pass
+                quick_channel_store.remove_quick_channel(member.guild.id, previous_channel.id)
+
+        config = config_store.get_quick_channel_config(member.guild.id)
+        if config is None or after.channel is None:
+            return
+
+        trigger_channel_id, category_id = config
+        if after.channel.id != trigger_channel_id:
+            return
+
+        category = member.guild.get_channel(category_id)
+        if not isinstance(category, discord.CategoryChannel):
+            print(
+                f"Could not create quick channel for guild {member.guild.id}: "
+                f"configured category {category_id} was not found."
+            )
+            return
+
+        quick_channel = await member.guild.create_voice_channel(
+            name=member.display_name + "'s Channel",
+            category=category,
+            bitrate=member.guild.bitrate_limit,
+            overwrites={
+                member: discord.PermissionOverwrite(
+                    move_members=True,
+                    manage_channels=True
+                )
+            }
+        )
+        quick_channel_store.add_quick_channel(member.guild.id, quick_channel.id)
+        await member.move_to(quick_channel)
+
+
+def setup(bot):
+    bot.add_cog(QuickChannels(bot))

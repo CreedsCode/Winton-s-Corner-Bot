@@ -21,8 +21,7 @@ EXTENSIONS = [
     "commands.vcusers",
     "commands.invite",
     "cogs.invite_tracking",
-    "cogs.temporary_channels",
-    # "cogs.leaderboard"
+    "cogs.quick_channels",
 ]
 
 for extension in EXTENSIONS:

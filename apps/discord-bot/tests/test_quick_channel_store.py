@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import discord
 
-from cogs.temporary_channels import TemporaryChannels
+from cogs.quick_channels import QuickChannels
 from stores import config_store, db, quick_channel_store
 
 
@@ -87,7 +87,7 @@ class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
                 member.guild = guild
                 member.display_name = "Member"
                 member.move_to = AsyncMock()
-                cog = TemporaryChannels(MagicMock())
+                cog = QuickChannels(MagicMock())
 
                 await cog.on_voice_state_update(
                     member, SimpleNamespace(channel=None), SimpleNamespace(channel=SimpleNamespace(id=2))
@@ -96,6 +96,26 @@ class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(guild.create_voice_channel.await_args.kwargs["category"], category)
                 self.assertTrue(quick_channel_store.is_quick_channel(1, 4))
                 member.move_to.assert_awaited_once_with(created_channel)
+
+    async def test_empty_tracked_channel_is_deleted_but_untracked_channel_is_not(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(db, "DB_PATH", Path(directory) / "bot.db"):
+                db.init_db()
+                quick_channel_store.add_quick_channel(1, 2)
+                guild = SimpleNamespace(id=1)
+                member = SimpleNamespace(guild=guild)
+                cog = QuickChannels(MagicMock())
+                tracked = SimpleNamespace(id=2, voice_states={}, delete=AsyncMock())
+                untracked = SimpleNamespace(id=3, voice_states={}, delete=AsyncMock())
+
+                for channel in (tracked, untracked):
+                    await cog.on_voice_state_update(
+                        member, SimpleNamespace(channel=channel), SimpleNamespace(channel=None)
+                    )
+
+                tracked.delete.assert_awaited_once()
+                untracked.delete.assert_not_awaited()
+                self.assertFalse(quick_channel_store.is_quick_channel(1, 2))
 
 
 if __name__ == "__main__":
