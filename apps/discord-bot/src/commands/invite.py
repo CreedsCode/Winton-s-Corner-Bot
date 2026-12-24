@@ -134,15 +134,6 @@ class Invite(commands.Cog):
             await ctx.respond("This command only works for voice channels.", ephemeral=True)
             return
 
-        bot_member = ctx.guild.me or ctx.guild.get_member(self.bot.user.id)
-        if bot_member is None:
-            await ctx.respond("I could not resolve my member permissions in this server.", ephemeral=True)
-            return
-
-        if not voice_channel.permissions_for(bot_member).manage_channels:
-            await ctx.respond("I need `Manage Channels` permission to update voice channel permissions.", ephemeral=True)
-            return
-
         duration_minutes = duration if duration is not None else TEMP_INVITE_DURATION_MINUTES
 
         key = (ctx.guild.id, voice_channel.id, user.id)
@@ -171,7 +162,8 @@ class Invite(commands.Cog):
             )
         except discord.Forbidden:
             await ctx.respond(
-                "I don't have permission to change this channel's permissions for that user.",
+                "Discord denied the permission change. Check that I have `Manage Roles` "
+                "in the voice channel and that its channel or category overrides allow it.",
                 ephemeral=True
             )
             return

@@ -74,6 +74,23 @@ class InviteTest(unittest.IsolatedAsyncioTestCase):
             self.assertGreaterEqual(expires_at, before + timedelta(minutes=expected))
             self.assertLessEqual(expires_at, datetime.now(timezone.utc) + timedelta(minutes=expected))
 
+    async def test_invite_does_not_require_manage_channels(self):
+        self.channel.permissions_for.return_value.manage_channels = False
+        self.channel.permissions_for.return_value.manage_roles = True
+        await Invite.invite_user.callback(self.cog, self.ctx, self.user, 20)
+        self.channel.set_permissions.assert_awaited_once()
+        self.assertIsNotNone(invite_store.get_temporary_invite(1, 2, 3))
+
+    async def test_discord_permission_denial_is_actionable(self):
+        self.channel.set_permissions.side_effect = discord.Forbidden(
+            SimpleNamespace(status=403, reason="Forbidden"), "Permission denied"
+        )
+        await Invite.invite_user.callback(self.cog, self.ctx, self.user, 20)
+        response = self.ctx.respond.await_args
+        self.assertIn("Manage Roles", response.args[0])
+        self.assertTrue(response.kwargs["ephemeral"])
+        self.assertIsNone(invite_store.get_temporary_invite(1, 2, 3))
+
     async def test_reinvite_preserves_original_permission(self):
         await Invite.invite_user.callback(self.cog, self.ctx, self.user, 20)
         old_task = self.cog.temporary_voice_invites[(1, 2, 3)]
