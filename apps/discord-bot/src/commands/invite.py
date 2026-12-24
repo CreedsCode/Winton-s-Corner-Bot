@@ -162,7 +162,7 @@ class Invite(commands.Cog):
             )
         except discord.Forbidden:
             await ctx.respond(
-                "Discord denied the permission change. Check that I have `Manage Roles` "
+                "Discord denied the permission change. Check that I have `Manage Permissions` "
                 "in the voice channel and that its channel or category overrides allow it.",
                 ephemeral=True
             )

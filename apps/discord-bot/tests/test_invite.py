@@ -87,7 +87,7 @@ class InviteTest(unittest.IsolatedAsyncioTestCase):
         )
         await Invite.invite_user.callback(self.cog, self.ctx, self.user, 20)
         response = self.ctx.respond.await_args
-        self.assertIn("Manage Roles", response.args[0])
+        self.assertIn("Manage Permissions", response.args[0])
         self.assertTrue(response.kwargs["ephemeral"])
         self.assertIsNone(invite_store.get_temporary_invite(1, 2, 3))
 

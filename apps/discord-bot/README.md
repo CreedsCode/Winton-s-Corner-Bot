@@ -87,7 +87,7 @@ The bot automatically tracks when users join via specific Discord invites and se
 
 - `Manage Server` (to access invite information)
 - `Manage Channels` (to create and delete voice channels)
-- `Manage Roles` in the voice channel (to grant and revoke temporary `/invite` access)
+- `Manage Permissions` in the voice channel (to grant and revoke temporary `/invite` access)
 - `View Channels`
 - `Send Messages`
 
