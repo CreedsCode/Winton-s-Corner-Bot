@@ -1,4 +1,5 @@
 import os
+
 from posthog import Posthog
 from typing import Optional
 

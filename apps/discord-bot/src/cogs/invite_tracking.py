@@ -3,7 +3,7 @@ import os
 import discord
 from discord.ext import commands
 
-import posthog_tracker
+from integrations import posthog_tracker
 
 
 TARGET_INVITE_CODE = os.getenv('TARGET_INVITE_CODE', 'GbjrfMQey2')

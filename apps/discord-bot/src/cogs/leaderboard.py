@@ -6,7 +6,7 @@
 # from discord.ext import commands
 # from discord.ext import tasks
 # # from mongo import get_collection
-# from overwatch_api import OverwatchAPI
+# from integrations.overwatch_api import OverwatchAPI
 # from datetime import datetime, timezone
 # from pymongo import MongoClient
 # from dataclasses import dataclass, field

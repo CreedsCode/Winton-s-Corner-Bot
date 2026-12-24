@@ -9,7 +9,7 @@ This guide explains the new Discord invite conversion tracking feature that has 
 - **PostHog Python SDK** (`posthog==3.7.4`) for analytics tracking
 
 ### 2. New Files
-- `src/posthog_tracker.py` - PostHog integration module
+- `src/integrations/posthog_tracker.py` - PostHog integration module
 - `.env.example` - Environment variable template
 
 ### 3. Modified Files

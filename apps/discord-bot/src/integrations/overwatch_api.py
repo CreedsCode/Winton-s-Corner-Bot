@@ -1,4 +1,5 @@
 from typing import Dict, Union
+
 import requests
 import logging
 import time

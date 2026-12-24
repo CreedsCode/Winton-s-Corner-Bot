@@ -2,9 +2,9 @@ import os
 
 import discord
 from dotenv import load_dotenv
+from integrations import posthog_tracker
 from stores import db
 # import mongo
-import posthog_tracker
 
 load_dotenv()
 
