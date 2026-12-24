@@ -44,7 +44,7 @@ class Configure(commands.Cog):
             await ctx.respond("You need `Manage Channels` permission to configure this.", ephemeral=True)
             return
 
-        if channel.guild_id != ctx.guild.id or category.guild_id != ctx.guild.id:
+        if channel.guild.id != ctx.guild.id or category.guild.id != ctx.guild.id:
             await ctx.respond("The channel and category must belong to this server.", ephemeral=True)
             return
 
