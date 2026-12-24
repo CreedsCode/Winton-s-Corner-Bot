@@ -16,9 +16,15 @@ def init_db():
     """Initialize all database tables."""
     with get_connection() as connection:
         connection.execute("BEGIN")
+        legacy_channels = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            ("temporary_voice_channels",)
+        ).fetchone()
+        if legacy_channels:
+            connection.execute("ALTER TABLE temporary_voice_channels RENAME TO quick_channels")
         connection.execute(
             """
-            CREATE TABLE IF NOT EXISTS temporary_voice_channels (
+            CREATE TABLE IF NOT EXISTS quick_channels (
                 guild_id INTEGER NOT NULL,
                 channel_id INTEGER NOT NULL,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
