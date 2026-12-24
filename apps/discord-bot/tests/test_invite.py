@@ -82,13 +82,40 @@ class InviteTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(invite_store.get_temporary_invite(1, 2, 3))
 
     async def test_discord_permission_denial_is_actionable(self):
+        self.channel.permissions_for.return_value = discord.Permissions(
+            manage_roles=True, view_channel=True
+        )
+        self.channel.set_permissions.side_effect = discord.Forbidden(
+            SimpleNamespace(status=403, reason="Forbidden"),
+            {"code": 50013, "message": "Missing Permissions"},
+        )
+        await Invite.invite_user.callback(self.cog, self.ctx, self.user, 20)
+        response = self.ctx.respond.await_args
+        self.assertIn("code 50013", response.args[0])
+        self.assertIn("`Manage Permissions`: yes", response.args[0])
+        self.assertIn("`View Channel`: yes", response.args[0])
+        self.assertIn("invited user's overwrite", response.args[0])
+        self.assertTrue(response.kwargs["ephemeral"])
+        self.assertIsNone(invite_store.get_temporary_invite(1, 2, 3))
+
+    async def test_discord_permission_denial_reports_missing_effective_permissions(self):
+        self.channel.permissions_for.return_value = discord.Permissions.none()
         self.channel.set_permissions.side_effect = discord.Forbidden(
             SimpleNamespace(status=403, reason="Forbidden"), "Permission denied"
         )
         await Invite.invite_user.callback(self.cog, self.ctx, self.user, 20)
-        response = self.ctx.respond.await_args
-        self.assertIn("Manage Permissions", response.args[0])
-        self.assertTrue(response.kwargs["ephemeral"])
+        response = self.ctx.respond.await_args.args[0]
+        self.assertIn("`Manage Permissions`: no", response)
+        self.assertIn("`View Channel`: no", response)
+        self.assertIsNone(invite_store.get_temporary_invite(1, 2, 3))
+
+    async def test_discord_permission_denial_when_bot_member_is_unavailable(self):
+        self.ctx.guild.me = None
+        self.channel.set_permissions.side_effect = discord.Forbidden(
+            SimpleNamespace(status=403, reason="Forbidden"), "Permission denied"
+        )
+        await Invite.invite_user.callback(self.cog, self.ctx, self.user, 20)
+        self.assertIn("could not determine", self.ctx.respond.await_args.args[0])
         self.assertIsNone(invite_store.get_temporary_invite(1, 2, 3))
 
     async def test_reinvite_preserves_original_permission(self):

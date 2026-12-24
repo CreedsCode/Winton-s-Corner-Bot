@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from datetime import datetime, timedelta, timezone
 
 import discord
@@ -8,6 +9,7 @@ from stores import invite_store
 
 
 TEMP_INVITE_DURATION_MINUTES = 10
+logger = logging.getLogger(__name__)
 
 class Invite(commands.Cog):
     def __init__(self, bot):
@@ -160,10 +162,27 @@ class Invite(commands.Cog):
                 overwrite=updated_overwrite,
                 reason=f"Temporary access granted by {ctx.author} for {duration_minutes} minutes."
             )
-        except discord.Forbidden:
+        except discord.Forbidden as exc:
+            logger.warning(
+                "Discord rejected voice invite permission update in guild %s channel %s "
+                "(HTTP %s, Discord code %s)",
+                ctx.guild.id, voice_channel.id, exc.status, exc.code
+            )
+            bot_member = ctx.guild.me
+            if bot_member is None:
+                permission_details = "I could not determine my effective channel permissions."
+            else:
+                permissions = voice_channel.permissions_for(bot_member)
+                manage = "yes" if permissions.manage_roles else "no"
+                view = "yes" if permissions.view_channel else "no"
+                permission_details = (
+                    f"Effective permissions (cached): `Manage Permissions`: {manage}; "
+                    f"`View Channel`: {view}."
+                )
             await ctx.respond(
-                "Discord denied the permission change. Check that I have `Manage Permissions` "
-                "in the voice channel and that its channel or category overrides allow it.",
+                f"Discord denied the permission change (code {exc.code}). {permission_details} "
+                "Check the voice channel's overrides. Discord can also reject existing "
+                "permissions on the invited user's overwrite that the bot cannot grant.",
                 ephemeral=True
             )
             return
