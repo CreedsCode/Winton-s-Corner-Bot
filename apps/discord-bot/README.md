@@ -37,7 +37,6 @@ A Discord bot with dynamic voice channels and invite conversion analytics.
    Required variables:
    - `TOKEN`: Your Discord bot token
    - `BOT_DEV_GUILDS`: Your Discord guild ID(s)
-   - `MONGO_URI`: MongoDB connection string
    - `POSTHOG_API_KEY`: Your PostHog API key (optional)
    - `POSTHOG_HOST`: PostHog host URL (default: https://app.posthog.com)
    - `TARGET_INVITE_CODE`: The invite code to track (default: GbjrfMQey2)
@@ -60,8 +59,9 @@ The bot automatically tracks when users join via specific Discord invites and se
 
 1. Bot caches all server invites on startup
 2. When a user joins, it compares invite usage to detect which invite was used
-3. Stores join data in MongoDB (`invite_joins` collection)
-4. If the invite matches `TARGET_INVITE_CODE`, sends conversion event to PostHog
+3. If the invite matches `TARGET_INVITE_CODE`, sends a conversion event to PostHog
+
+Join events are not stored locally.
 
 ### PostHog Events
 
@@ -80,7 +80,6 @@ The bot automatically tracks when users join via specific Discord invites and se
 - `/invite @user [duration]` - Temporarily allow a user to view your current voice channel until they join or the duration expires (default 10 minutes, maximum 90)
 - `/vcusers` - Show users in your current voice channel
 - `/config quickchannel <channel> <category>` - Set the join channel and category for temporary voice channels
-- `/invite_stats [invite_code]` - View statistics for a specific invite code
 
 ### Required Bot Permissions
 
@@ -89,10 +88,6 @@ The bot automatically tracks when users join via specific Discord invites and se
 - `Manage Permissions` in the voice channel (to grant and revoke temporary `/invite` access)
 - `View Channels`
 - `Send Messages`
-
-## MongoDB Collections
-
-- `invite_joins`: Stores all member joins with invite information
 
 ## Development
 

@@ -22,17 +22,12 @@ This guide explains the new Discord invite conversion tracking feature that has 
 ### Automatic Invite Tracking
 - Bot caches all Discord invites when it starts
 - Detects which invite code was used when a member joins
-- Stores all join events in MongoDB (`invite_joins` collection)
+- Join events are not stored locally
 
 ### PostHog Conversion Events
 - Automatically sends conversion events to PostHog when users join via target invite (`GbjrfMQey2`)
 - Event name: `discord_invite_conversion`
 - Includes user metadata: username, guild, account age, bot status
-
-### New Slash Command
-- `/invite_stats [invite_code]` - View statistics for any invite code
-  - Shows total joins, unique users, bot count
-  - Displays 5 most recent joins with timestamps
 
 ## Setup Instructions
 
@@ -64,7 +59,7 @@ POSTHOG_HOST=https://app.posthog.com
 TARGET_INVITE_CODE=GbjrfMQey2
 ```
 
-**Note:** If `POSTHOG_API_KEY` is not set, the bot will still work but conversion events won't be sent to PostHog. Join data will still be stored in MongoDB.
+**Note:** If `POSTHOG_API_KEY` is not set, the bot will still work but conversion events won't be sent to PostHog or stored locally.
 
 ### 3. Update Bot Permissions
 
@@ -104,43 +99,13 @@ python src/main.py
    - `account_age_days`
    - `is_bot`
 
-### Viewing Stats in Discord
-
-Use the `/invite_stats` command:
-```
-/invite_stats GbjrfMQey2
-```
-
-This shows:
-- Total joins via that invite
-- Number of unique users (excluding bots)
-- Number of bots
-- 5 most recent joins
-
-### MongoDB Data
-
-All join events are stored in the `invite_joins` collection with this structure:
-```json
-{
-  "user_id": "123456789",
-  "username": "JohnDoe",
-  "discriminator": "1234",
-  "invite_code": "GbjrfMQey2",
-  "guild_id": "987654321",
-  "guild_name": "My Server",
-  "joined_at": "ISODate(...)",
-  "created_at": "ISODate(...)",
-  "is_bot": false
-}
-```
-
 ## Tracking Multiple Invites
 
 To track conversions for a different invite code:
 1. Update `TARGET_INVITE_CODE` in your `.env` file
 2. Restart the bot
 
-To track multiple invites simultaneously, modify the code in `src/main.py`:
+To track multiple invites simultaneously, modify the code in `src/cogs/invite_tracking.py`:
 ```python
 # Change from:
 if invite_code == TARGET_INVITE_CODE:

@@ -17,7 +17,6 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - TOKEN=${TOKEN}
-      - MONGO_URI=mongodb://mongo:27017/wintonbot
     restart: unless-stopped
     working_dir: /app
     volumes:
