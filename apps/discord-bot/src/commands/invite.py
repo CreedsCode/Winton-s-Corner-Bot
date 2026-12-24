@@ -163,26 +163,27 @@ class Invite(commands.Cog):
                 reason=f"Temporary access granted by {ctx.author} for {duration_minutes} minutes."
             )
         except discord.Forbidden as exc:
-            logger.warning(
-                "Discord rejected voice invite permission update in guild %s channel %s "
-                "(HTTP %s, Discord code %s)",
-                ctx.guild.id, voice_channel.id, exc.status, exc.code
-            )
             bot_member = ctx.guild.me
             if bot_member is None:
-                permission_details = "I could not determine my effective channel permissions."
+                permission_details = "unavailable"
             else:
                 permissions = voice_channel.permissions_for(bot_member)
-                manage = "yes" if permissions.manage_roles else "no"
-                view = "yes" if permissions.view_channel else "no"
                 permission_details = (
-                    f"Effective permissions (cached): `Manage Permissions`: {manage}; "
-                    f"`View Channel`: {view}."
+                    f"manage_permissions={permissions.manage_roles}, "
+                    f"view_channel={permissions.view_channel}"
                 )
+            allow, deny = updated_overwrite.pair()
+            allowed = [name for name, enabled in allow if enabled]
+            denied = [name for name, enabled in deny if enabled]
+            logger.warning(
+                "Discord rejected voice invite permission update in guild %s channel %s "
+                "for user %s (HTTP %s, Discord code %s, message: %s; "
+                "cached effective permissions: %s; requested overwrite allow=%s deny=%s)",
+                ctx.guild.id, voice_channel.id, user.id, exc.status, exc.code, exc.text,
+                permission_details, allowed, denied
+            )
             await ctx.respond(
-                f"Discord denied the permission change (code {exc.code}). {permission_details} "
-                "Check the voice channel's overrides. Discord can also reject existing "
-                "permissions on the invited user's overwrite that the bot cannot grant.",
+                "Discord denied the permission change.",
                 ephemeral=True
             )
             return
