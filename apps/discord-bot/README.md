@@ -80,6 +80,7 @@ The bot automatically tracks when users join via specific Discord invites and se
 
 - `/invite @user` - Temporarily allow a user to view your current voice channel (20 minutes or until they join)
 - `/vcusers` - Show users in your current voice channel
+- `/config quickchannel <channel> <category>` - Set the join channel and category for temporary voice channels
 - `/invite_stats [invite_code]` - View statistics for a specific invite code
 
 ### Required Bot Permissions

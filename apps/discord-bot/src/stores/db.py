@@ -37,4 +37,14 @@ def init_db():
             )
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS quick_channel_config (
+                guild_id INTEGER PRIMARY KEY,
+                create_channel_id INTEGER NOT NULL,
+                category_id INTEGER NOT NULL,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
         connection.commit()

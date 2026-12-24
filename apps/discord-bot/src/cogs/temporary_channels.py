@@ -1,10 +1,7 @@
 import discord
 from discord.ext import commands
 
-from stores import temporary_channel_store
-
-
-CHANNEL_CREATE_CHANNEL_NAME = '[CREATE CHANNEL]'
+from stores import quick_channel_store, temporary_channel_store
 
 
 class TemporaryChannels(commands.Cog):
@@ -43,8 +40,7 @@ class TemporaryChannels(commands.Cog):
         if before.channel is not None:
             channel_to_delete = before.channel
             if (
-                channel_to_delete.name != CHANNEL_CREATE_CHANNEL_NAME
-                and len(channel_to_delete.voice_states) == 0
+                len(channel_to_delete.voice_states) == 0
                 and temporary_channel_store.is_temporary_channel(member.guild.id, channel_to_delete.id)
             ):
                 try:
@@ -53,10 +49,23 @@ class TemporaryChannels(commands.Cog):
                     pass
                 temporary_channel_store.remove_temporary_channel(member.guild.id, channel_to_delete.id)
 
-        if after.channel is not None and after.channel.name == CHANNEL_CREATE_CHANNEL_NAME:
+        config = quick_channel_store.get_quick_channel_config(member.guild.id)
+        if config is None or after.channel is None:
+            return
+
+        create_channel_id, category_id = config
+        if after.channel.id == create_channel_id:
+            category = member.guild.get_channel(category_id)
+            if not isinstance(category, discord.CategoryChannel):
+                print(
+                    f"Could not create quick channel for guild {member.guild.id}: "
+                    f"configured category {category_id} was not found."
+                )
+                return
+
             new_channel = await member.guild.create_voice_channel(
                 name=member.display_name + "'s Channel",
-                category=after.channel.category,
+                category=category,
                 bitrate=member.guild.bitrate_limit,
                 overwrites={
                     member: discord.PermissionOverwrite(
