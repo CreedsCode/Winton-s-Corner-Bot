@@ -1,31 +1,36 @@
 from stores import db
 
 
-def set_quick_channel_config(guild_id: int, create_channel_id: int, category_id: int):
+def add_quick_channel(guild_id: int, channel_id: int):
     with db.get_connection() as connection:
         connection.execute(
-            """
-            INSERT INTO quick_channel_config (guild_id, create_channel_id, category_id)
-            VALUES (?, ?, ?)
-            ON CONFLICT(guild_id) DO UPDATE SET
-                create_channel_id = excluded.create_channel_id,
-                category_id = excluded.category_id,
-                updated_at = CURRENT_TIMESTAMP
-            """,
-            (guild_id, create_channel_id, category_id)
+            "INSERT OR IGNORE INTO quick_channels (guild_id, channel_id) VALUES (?, ?)",
+            (guild_id, channel_id)
         )
         connection.commit()
 
 
-def get_quick_channel_config(guild_id: int) -> tuple[int, int] | None:
+def is_quick_channel(guild_id: int, channel_id: int) -> bool:
     with db.get_connection() as connection:
         row = connection.execute(
-            """
-            SELECT create_channel_id, category_id
-            FROM quick_channel_config
-            WHERE guild_id = ?
-            LIMIT 1
-            """,
-            (guild_id,)
+            "SELECT 1 FROM quick_channels WHERE guild_id = ? AND channel_id = ? LIMIT 1",
+            (guild_id, channel_id)
         ).fetchone()
-        return row if row is not None else None
+        return row is not None
+
+
+def remove_quick_channel(guild_id: int, channel_id: int):
+    with db.get_connection() as connection:
+        connection.execute(
+            "DELETE FROM quick_channels WHERE guild_id = ? AND channel_id = ?",
+            (guild_id, channel_id)
+        )
+        connection.commit()
+
+
+def get_all_quick_channels() -> list[tuple[int, int]]:
+    with db.get_connection() as connection:
+        rows = connection.execute(
+            "SELECT guild_id, channel_id FROM quick_channels"
+        ).fetchall()
+        return rows

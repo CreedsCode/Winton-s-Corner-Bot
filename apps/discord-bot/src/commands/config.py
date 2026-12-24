@@ -1,7 +1,7 @@
 import discord
 from discord.ext import commands
 
-from stores import quick_channel_store
+from stores import config_store
 
 
 class Configure(commands.Cog):
@@ -48,7 +48,7 @@ class Configure(commands.Cog):
             await ctx.respond("The channel and category must belong to this server.", ephemeral=True)
             return
 
-        quick_channel_store.set_quick_channel_config(
+        config_store.set_quick_channel_config(
             guild_id=ctx.guild.id,
             create_channel_id=channel.id,
             category_id=category.id

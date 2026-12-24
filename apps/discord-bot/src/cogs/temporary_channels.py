@@ -1,7 +1,7 @@
 import discord
 from discord.ext import commands
 
-from stores import quick_channel_store, temporary_channel_store
+from stores import config_store, quick_channel_store
 
 
 class TemporaryChannels(commands.Cog):
@@ -10,10 +10,10 @@ class TemporaryChannels(commands.Cog):
         self._startup_cleanup_done = False
 
     async def _cleanup_stale_temporary_channels(self):
-        for guild_id, channel_id in temporary_channel_store.get_all_temporary_channels():
+        for guild_id, channel_id in quick_channel_store.get_all_quick_channels():
             guild = self.bot.get_guild(guild_id)
             if guild is None:
-                temporary_channel_store.remove_temporary_channel(guild_id, channel_id)
+                quick_channel_store.remove_quick_channel(guild_id, channel_id)
                 continue
 
             channel = guild.get_channel(channel_id)
@@ -23,7 +23,7 @@ class TemporaryChannels(commands.Cog):
             try:
                 await guild.fetch_channel(channel_id)
             except discord.NotFound:
-                temporary_channel_store.remove_temporary_channel(guild_id, channel_id)
+                quick_channel_store.remove_quick_channel(guild_id, channel_id)
             except discord.Forbidden:
                 pass
 
@@ -41,15 +41,15 @@ class TemporaryChannels(commands.Cog):
             channel_to_delete = before.channel
             if (
                 len(channel_to_delete.voice_states) == 0
-                and temporary_channel_store.is_temporary_channel(member.guild.id, channel_to_delete.id)
+                and quick_channel_store.is_quick_channel(member.guild.id, channel_to_delete.id)
             ):
                 try:
                     await channel_to_delete.delete(reason='Temporary channel is empty.')
                 except discord.NotFound:
                     pass
-                temporary_channel_store.remove_temporary_channel(member.guild.id, channel_to_delete.id)
+                quick_channel_store.remove_quick_channel(member.guild.id, channel_to_delete.id)
 
-        config = quick_channel_store.get_quick_channel_config(member.guild.id)
+        config = config_store.get_quick_channel_config(member.guild.id)
         if config is None or after.channel is None:
             return
 
@@ -74,7 +74,7 @@ class TemporaryChannels(commands.Cog):
                     )
                 }
             )
-            temporary_channel_store.add_temporary_channel(member.guild.id, new_channel.id)
+            quick_channel_store.add_quick_channel(member.guild.id, new_channel.id)
             await member.move_to(new_channel)
 
 def setup(bot):
