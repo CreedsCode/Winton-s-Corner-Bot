@@ -1,5 +1,7 @@
 """Persistence for feature configuration."""
 
+import json
+
 from stores import db
 
 
@@ -31,3 +33,64 @@ def get_quick_channel_config(guild_id: int) -> tuple[int, int] | None:
             (guild_id,)
         ).fetchone()
         return row if row is not None else None
+
+
+def set_announcements_channel(guild_id: int, channel_id: int):
+    with db.get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO announcement_config (guild_id, channel_id) VALUES (?, ?)
+            ON CONFLICT(guild_id) DO UPDATE SET channel_id = excluded.channel_id
+            """,
+            (guild_id, channel_id)
+        )
+
+
+def get_announcements_channel(guild_id: int) -> int | None:
+    with db.get_connection() as connection:
+        row = connection.execute(
+            "SELECT channel_id FROM announcement_config WHERE guild_id = ?", (guild_id,)
+        ).fetchone()
+        return row[0] if row is not None else None
+
+
+def set_announcement_template(
+    guild_id: int, name: str, role_ids: list[int], buttons: list[tuple[str, str]]
+):
+    with db.get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO announcement_templates (guild_id, name, role_ids, buttons)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(guild_id, name) DO UPDATE SET
+                role_ids = excluded.role_ids, buttons = excluded.buttons
+            """,
+            (guild_id, name, json.dumps(role_ids), json.dumps(buttons))
+        )
+
+
+def get_announcement_template(guild_id: int, name: str) -> tuple[list[int], list[list[str]]] | None:
+    with db.get_connection() as connection:
+        row = connection.execute(
+            "SELECT role_ids, buttons FROM announcement_templates WHERE guild_id = ? AND name = ?",
+            (guild_id, name)
+        ).fetchone()
+        return (json.loads(row[0]), json.loads(row[1])) if row is not None else None
+
+
+def list_announcement_templates(guild_id: int) -> list[str]:
+    with db.get_connection() as connection:
+        return [
+            row[0] for row in connection.execute(
+                "SELECT name FROM announcement_templates WHERE guild_id = ? ORDER BY name",
+                (guild_id,)
+            )
+        ]
+
+
+def delete_announcement_template(guild_id: int, name: str) -> bool:
+    with db.get_connection() as connection:
+        cursor = connection.execute(
+            "DELETE FROM announcement_templates WHERE guild_id = ? AND name = ?", (guild_id, name)
+        )
+        return cursor.rowcount > 0

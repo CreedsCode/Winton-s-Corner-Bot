@@ -7,6 +7,7 @@ A Discord bot with dynamic voice channels and invite conversion analytics.
 - 📊 Discord invite conversion tracking with PostHog analytics
 - 🎤 Dynamic voice channel creation
 - 📈 Real-time conversion metrics
+- 📣 Scheduled event announcements with reusable templates
 
 ## Setup
 
@@ -80,6 +81,23 @@ Join events are not stored locally.
 - `/invite @user [duration]` - Temporarily allow a user to view your current voice channel until they join or the duration expires (default 10 minutes, maximum 90)
 - `/vcusers` - Show users in your current voice channel
 - `/config quickchannel <channel> <category>` - Set the join channel and category for temporary voice channels
+- `/config announcements <channel>` - Set the event announcement channel for this server
+- `/config announcement-template set <name> [role1...role5] [buttons]` - Create or replace a template
+- `/config announcement-template delete <name>` - Delete a template
+- `/announce <event> [template]` - Post a scheduled or active event using an optional template
+
+The event and template options offer searchable suggestions. `/announce` defaults to members
+with **Manage Events**; server administrators can adjust command access. Announcement
+configuration requires **Manage Server**.
+
+For template buttons, separate up to five `Label | URL` pairs with semicolons, for example:
+`Details | https://example.com; Stream | https://example.com/live`. Templates can ping
+up to five roles. Replacing a template replaces all its roles and buttons.
+
+Announcements use the oldest existing permanent, unlimited-use server invite. Create one
+first if none exists. The bot needs **Manage Server** to list invites and permission to send
+messages in the announcement channel. Roles must be mentionable, or the bot must have
+**Mention @everyone, @here, and All Roles** in that channel.
 
 ### Required Bot Permissions
 

@@ -66,4 +66,23 @@ def init_db():
             )
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS announcement_config (
+                guild_id INTEGER PRIMARY KEY,
+                channel_id INTEGER NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS announcement_templates (
+                guild_id INTEGER NOT NULL,
+                name TEXT NOT NULL COLLATE NOCASE,
+                role_ids TEXT NOT NULL,
+                buttons TEXT NOT NULL,
+                PRIMARY KEY (guild_id, name)
+            )
+            """
+        )
         connection.commit()

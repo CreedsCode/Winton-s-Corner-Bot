@@ -1,6 +1,7 @@
 import discord
 from discord.ext import commands
 
+from commands.announce import parse_buttons, template_choices
 from stores import config_store
 
 
@@ -19,6 +20,82 @@ class Configure(commands.Cog):
         "gameserver",
         "Game server related configurations",
     )
+    announcement_templates = config.create_subgroup(
+        "announcement-template",
+        "Manage reusable announcement templates",
+    )
+
+    @config.command(name="announcements", description="Set the channel for event announcements")
+    async def set_announcements_channel(
+        self,
+        ctx: discord.ApplicationContext,
+        channel: discord.Option(discord.TextChannel, "Channel for event announcements"),
+    ):
+        if ctx.guild is None:
+            await ctx.respond("This command can only be used in a server.", ephemeral=True)
+            return
+        if not ctx.author.guild_permissions.manage_guild:
+            await ctx.respond("You need `Manage Server` permission to configure announcements.", ephemeral=True)
+            return
+        if channel.guild.id != ctx.guild.id:
+            await ctx.respond("The channel must belong to this server.", ephemeral=True)
+            return
+        config_store.set_announcements_channel(ctx.guild.id, channel.id)
+        await ctx.respond(f"Announcements will be posted in {channel.mention}.", ephemeral=True)
+
+    @announcement_templates.command(name="set", description="Create or replace an announcement template")
+    async def set_announcement_template(
+        self,
+        ctx: discord.ApplicationContext,
+        name: discord.Option(str, "Template name", max_length=100),
+        role1: discord.Option(discord.Role, "First role to ping", required=False) = None,
+        role2: discord.Option(discord.Role, "Second role to ping", required=False) = None,
+        role3: discord.Option(discord.Role, "Third role to ping", required=False) = None,
+        role4: discord.Option(discord.Role, "Fourth role to ping", required=False) = None,
+        role5: discord.Option(discord.Role, "Fifth role to ping", required=False) = None,
+        buttons: discord.Option(
+            str, "Buttons: Label | URL; Label | URL (up to 5)", required=False, max_length=2000
+        ) = None,
+    ):
+        if ctx.guild is None:
+            await ctx.respond("This command can only be used in a server.", ephemeral=True)
+            return
+        if not ctx.author.guild_permissions.manage_guild:
+            await ctx.respond("You need `Manage Server` permission to configure announcements.", ephemeral=True)
+            return
+        name = name.strip()
+        if not name:
+            await ctx.respond("The template name cannot be empty.", ephemeral=True)
+            return
+        roles = [role for role in (role1, role2, role3, role4, role5) if role is not None]
+        if any(role.guild.id != ctx.guild.id or role.is_default() for role in roles):
+            await ctx.respond("Choose server roles other than @everyone.", ephemeral=True)
+            return
+        try:
+            parsed_buttons = parse_buttons(buttons)
+        except ValueError as exc:
+            await ctx.respond(str(exc), ephemeral=True)
+            return
+        role_ids = list(dict.fromkeys(role.id for role in roles))
+        config_store.set_announcement_template(ctx.guild.id, name, role_ids, parsed_buttons)
+        await ctx.respond(f"Announcement template `{discord.utils.escape_markdown(name)}` saved.", ephemeral=True)
+
+    @announcement_templates.command(name="delete", description="Delete an announcement template")
+    async def delete_announcement_template(
+        self,
+        ctx: discord.ApplicationContext,
+        name: discord.Option(str, "Template name", autocomplete=template_choices),
+    ):
+        if ctx.guild is None:
+            await ctx.respond("This command can only be used in a server.", ephemeral=True)
+            return
+        if not ctx.author.guild_permissions.manage_guild:
+            await ctx.respond("You need `Manage Server` permission to configure announcements.", ephemeral=True)
+            return
+        if not config_store.delete_announcement_template(ctx.guild.id, name):
+            await ctx.respond("That announcement template does not exist in this server.", ephemeral=True)
+            return
+        await ctx.respond("Announcement template deleted.", ephemeral=True)
 
     @config.command(
         name="quickchannel",

@@ -17,6 +17,7 @@ EXTENSIONS = [
     "commands.config",
     "commands.vcusers",
     "commands.invite",
+    "commands.announce",
     "cogs.invite_tracking",
     "cogs.quick_channels",
 ]
