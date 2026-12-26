@@ -1,6 +1,7 @@
 """Persistence for feature configuration."""
 
 import json
+from collections.abc import Callable
 
 from stores import db
 
@@ -76,6 +77,39 @@ def get_announcement_template(guild_id: int, name: str) -> tuple[list[int], list
             (guild_id, name)
         ).fetchone()
         return (json.loads(row[0]), json.loads(row[1])) if row is not None else None
+
+
+def create_announcement_template(guild_id: int, name: str) -> bool:
+    with db.get_connection() as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO announcement_templates (guild_id, name, role_ids, buttons)
+            VALUES (?, ?, '[]', '[]')
+            ON CONFLICT(guild_id, name) DO NOTHING
+            """,
+            (guild_id, name),
+        )
+        return cursor.rowcount > 0
+
+
+def update_announcement_template(
+    guild_id: int, name: str, update: Callable[[list[int], list[list[str]]], None]
+) -> bool:
+    with db.get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            "SELECT role_ids, buttons FROM announcement_templates WHERE guild_id = ? AND name = ?",
+            (guild_id, name),
+        ).fetchone()
+        if row is None:
+            return False
+        role_ids, buttons = json.loads(row[0]), json.loads(row[1])
+        update(role_ids, buttons)
+        connection.execute(
+            "UPDATE announcement_templates SET role_ids = ?, buttons = ? WHERE guild_id = ? AND name = ?",
+            (json.dumps(role_ids), json.dumps(buttons), guild_id, name),
+        )
+        return True
 
 
 def list_announcement_templates(guild_id: int) -> list[str]:
