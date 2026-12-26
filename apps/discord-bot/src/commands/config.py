@@ -1,7 +1,7 @@
 import discord
 from discord.ext import commands
 
-from commands.announce import parse_buttons, template_choices
+from commands.announce import template_choices, validate_buttons
 from stores import config_store
 
 
@@ -53,9 +53,16 @@ class Configure(commands.Cog):
         role3: discord.Option(discord.Role, "Third role to ping", required=False) = None,
         role4: discord.Option(discord.Role, "Fourth role to ping", required=False) = None,
         role5: discord.Option(discord.Role, "Fifth role to ping", required=False) = None,
-        buttons: discord.Option(
-            str, "Buttons: Label | URL; Label | URL (up to 5)", required=False, max_length=2000
-        ) = None,
+        button1_label: discord.Option(str, "First button label", required=False, max_length=80) = None,
+        button1_url: discord.Option(str, "First button URL", required=False, max_length=512) = None,
+        button2_label: discord.Option(str, "Second button label", required=False, max_length=80) = None,
+        button2_url: discord.Option(str, "Second button URL", required=False, max_length=512) = None,
+        button3_label: discord.Option(str, "Third button label", required=False, max_length=80) = None,
+        button3_url: discord.Option(str, "Third button URL", required=False, max_length=512) = None,
+        button4_label: discord.Option(str, "Fourth button label", required=False, max_length=80) = None,
+        button4_url: discord.Option(str, "Fourth button URL", required=False, max_length=512) = None,
+        button5_label: discord.Option(str, "Fifth button label", required=False, max_length=80) = None,
+        button5_url: discord.Option(str, "Fifth button URL", required=False, max_length=512) = None,
     ):
         if ctx.guild is None:
             await ctx.respond("This command can only be used in a server.", ephemeral=True)
@@ -72,7 +79,13 @@ class Configure(commands.Cog):
             await ctx.respond("Choose server roles other than @everyone.", ephemeral=True)
             return
         try:
-            parsed_buttons = parse_buttons(buttons)
+            parsed_buttons = validate_buttons([
+                (button1_label, button1_url),
+                (button2_label, button2_url),
+                (button3_label, button3_url),
+                (button4_label, button4_url),
+                (button5_label, button5_url),
+            ])
         except ValueError as exc:
             await ctx.respond(str(exc), ephemeral=True)
             return

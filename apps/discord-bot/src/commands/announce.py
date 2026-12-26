@@ -11,18 +11,17 @@ logger = logging.getLogger(__name__)
 ACTIVE_EVENT_STATUSES = {discord.ScheduledEventStatus.scheduled, discord.ScheduledEventStatus.active}
 
 
-def parse_buttons(value: str | None) -> list[tuple[str, str]]:
-    if not value:
-        return []
-    entries = value.split(";")
-    if len(entries) > 5:
-        raise ValueError("A template can have at most five buttons.")
+def validate_buttons(entries: list[tuple[str | None, str | None]]) -> list[tuple[str, str]]:
     buttons = []
-    for entry in entries:
-        label, separator, url = entry.partition("|")
-        label, url = label.strip(), url.strip()
-        if not separator or not label or len(label) > 80:
-            raise ValueError("Use `Label | https://example.com`, with a label of at most 80 characters.")
+    for index, (label, url) in enumerate(entries, start=1):
+        if label is None and url is None:
+            continue
+        label = label.strip() if label is not None else ""
+        url = url.strip() if url is not None else ""
+        if not label or not url:
+            raise ValueError(f"Button {index} needs both a label and a URL.")
+        if len(label) > 80:
+            raise ValueError(f"Button {index}'s label must be at most 80 characters.")
         try:
             parsed = urlsplit(url)
             valid_url = (
@@ -34,7 +33,7 @@ def parse_buttons(value: str | None) -> list[tuple[str, str]]:
         except ValueError:
             valid_url = False
         if not valid_url:
-            raise ValueError("Each button must have a valid HTTP or HTTPS URL of at most 512 characters.")
+            raise ValueError(f"Button {index} needs a valid HTTP or HTTPS URL of at most 512 characters.")
         buttons.append((label, url))
     return buttons
 

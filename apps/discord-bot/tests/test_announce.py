@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import discord
 
-from commands.announce import Announce, event_choices, parse_buttons, template_choices
+from commands.announce import Announce, event_choices, template_choices, validate_buttons
 from commands.config import Configure
 from stores import config_store, db
 
@@ -168,23 +168,35 @@ class AnnouncementTest(unittest.IsolatedAsyncioTestCase):
         role.guild = self.guild
         role.is_default.return_value = False
         await Configure.set_announcement_template.callback(
-            self.config, self.ctx, "raid", role, None, None, None, None,
-            "Details | https://example.com; Stream | https://example.com/live"
+            self.config, self.ctx, "raid", role1=role,
+            button1_label="Details", button1_url="https://example.com",
+            button2_label="Stream", button2_url="https://example.com/live;quality=high",
         )
         self.assertEqual(
             config_store.get_announcement_template(1, "raid"),
-            ([4], [["Details", "https://example.com"], ["Stream", "https://example.com/live"]]),
+            ([4], [["Details", "https://example.com"], ["Stream", "https://example.com/live;quality=high"]]),
         )
         role.is_default.return_value = True
         await Configure.set_announcement_template.callback(
-            self.config, self.ctx, "bad", role, None, None, None, None, None
+            self.config, self.ctx, "bad", role1=role
         )
         self.assertIsNone(config_store.get_announcement_template(1, "bad"))
+
+    async def test_incomplete_button_does_not_replace_existing_template(self):
+        config_store.set_announcement_template(1, "raid", [], [("Details", "https://example.com")])
+        await Configure.set_announcement_template.callback(
+            self.config, self.ctx, "raid", button1_label="New label"
+        )
+        self.assertIn("Button 1 needs both", self.ctx.respond.await_args.args[0])
+        self.assertEqual(
+            config_store.get_announcement_template(1, "raid"),
+            ([], [["Details", "https://example.com"]]),
+        )
 
     async def test_template_configuration_requires_manage_server(self):
         self.ctx.author.guild_permissions.manage_guild = False
         await Configure.set_announcement_template.callback(
-            self.config, self.ctx, "test", None, None, None, None, None, None
+            self.config, self.ctx, "test"
         )
         self.assertIsNone(config_store.get_announcement_template(1, "test"))
         self.assertIn("Manage Server", self.ctx.respond.await_args.args[0])
@@ -198,14 +210,33 @@ class AnnouncementTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(data["options"][0]["autocomplete"])
         self.assertTrue(data["options"][1]["autocomplete"])
 
+    async def test_template_command_registers_separate_button_fields(self):
+        bot = discord.Bot()
+        bot.add_cog(Configure(bot))
+        config = next(command for command in bot.pending_application_commands if command.name == "config")
+        group = next(option for option in config.to_dict()["options"] if option["name"] == "announcement-template")
+        command = next(option for option in group["options"] if option["name"] == "set")
+        fields = {option["name"]: option for option in command["options"]}
+        self.assertNotIn("buttons", fields)
+        for index in range(1, 6):
+            self.assertFalse(fields[f"button{index}_label"]["required"])
+            self.assertFalse(fields[f"button{index}_url"]["required"])
+            self.assertEqual(fields[f"button{index}_label"]["max_length"], 80)
+            self.assertEqual(fields[f"button{index}_url"]["max_length"], 512)
 
-class ButtonParsingTest(unittest.TestCase):
+
+class ButtonValidationTest(unittest.TestCase):
     def test_invalid_buttons_are_rejected(self):
-        for value in ("No URL", " | https://example.com", "x | javascript:alert(1)",
-                      "x | https://", "x | https://example.com/\x00",
-                      ";".join(["x | https://example.com"] * 6)):
-            with self.subTest(value=value), self.assertRaises(ValueError):
-                parse_buttons(value)
+        for pair in (("Name", None), (None, "https://example.com"), (" ", "https://example.com"),
+                     ("x", "javascript:alert(1)"), ("x", "https://"), ("x", "https://example.com/\x00")):
+            with self.subTest(pair=pair), self.assertRaises(ValueError):
+                validate_buttons([pair])
+
+    def test_optional_pairs_are_skipped_and_values_are_trimmed(self):
+        self.assertEqual(
+            validate_buttons([(None, None), (" Details ", " https://example.com/a;b ")]),
+            [("Details", "https://example.com/a;b")],
+        )
 
 
 if __name__ == "__main__":
