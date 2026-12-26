@@ -308,16 +308,27 @@ class AnnouncementTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(data["options"][0]["autocomplete"])
         self.assertTrue(data["options"][1]["autocomplete"])
 
-    async def test_template_commands_register_separate_button_fields(self):
+    async def test_template_commands_register_under_at(self):
         bot = discord.Bot()
         bot.add_cog(Configure(bot))
-        config = next(command for command in bot.pending_application_commands if command.name == "config")
-        group = next(option for option in config.to_dict()["options"] if option["name"] == "announcement-template")
+        commands = {command.name: command.to_dict() for command in bot.pending_application_commands}
+        self.assertNotIn("announcement-template", {option["name"] for option in commands["config"]["options"]})
+        group = commands["at"]
+        self.assertEqual(group["default_member_permissions"], discord.Permissions(manage_guild=True).value)
+        self.assertEqual(group["contexts"], [discord.InteractionContextType.guild.value])
         self.assertEqual(
             {option["name"] for option in group["options"]},
-            {"create", "role-add", "role-remove", "button-add", "button-remove", "list", "delete"},
+            {"create", "role", "button", "list", "delete"},
         )
-        command = next(option for option in group["options"] if option["name"] == "button-add")
+        subgroups = {option["name"]: option for option in group["options"]}
+        for subgroup in ("role", "button"):
+            self.assertEqual(subgroups[subgroup]["type"], 2)
+            self.assertEqual({option["name"] for option in subgroups[subgroup]["options"]}, {"add", "remove"})
+            for command in subgroups[subgroup]["options"]:
+                fields = {option["name"]: option for option in command["options"]}
+                self.assertTrue(fields["name"]["required"])
+                self.assertTrue(fields["name"]["autocomplete"])
+        command = next(option for option in subgroups["button"]["options"] if option["name"] == "add")
         fields = {option["name"]: option for option in command["options"]}
         self.assertTrue(fields["label"]["required"])
         self.assertTrue(fields["url"]["required"])

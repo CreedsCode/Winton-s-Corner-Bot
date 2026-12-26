@@ -82,20 +82,20 @@ Join events are not stored locally.
 - `/vcusers` - Show users in your current voice channel
 - `/config quickchannel <channel> <category>` - Set the join channel and category for temporary voice channels
 - `/config announcements <channel>` - Set the event announcement channel for this server
-- `/config announcement-template create <name>` - Create an empty template
-- `/config announcement-template role-add <name> <role>` - Add a role to ping
-- `/config announcement-template role-remove <name> <role>` - Remove a role, including a deleted role
-- `/config announcement-template button-add <name> <label> <url>` - Add a link button
-- `/config announcement-template button-remove <name> <label>` - Remove a button by its label
-- `/config announcement-template list [name]` - List templates, or show the roles and buttons in one template
-- `/config announcement-template delete <name>` - Delete a template
+- `/at create <name>` - Create an empty template
+- `/at role add <name> <role>` - Add a role to ping
+- `/at role remove <name> <role>` - Remove a role, including a deleted role
+- `/at button add <name> <label> <url>` - Add a link button
+- `/at button remove <name> <label>` - Remove a button by its label
+- `/at list [name]` - List templates, or show the roles and buttons in one template
+- `/at delete <name>` - Delete a template
 - `/announce <event> [template]` - Post a scheduled or active event using an optional template
 
 The event and template options offer searchable suggestions. `/announce` defaults to members
 with **Manage Events**; server administrators can adjust command access. Announcement
 configuration requires **Manage Server**.
 
-For example, use `/config announcement-template button-add` with the template name,
+For example, use `/at button add` with the template name,
 label `Event details`, and URL `https://example.com/event`. Templates can include up to
 five buttons and ping up to five roles. Adding or removing one leaves the others unchanged.
 

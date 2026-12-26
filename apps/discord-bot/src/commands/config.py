@@ -71,9 +71,17 @@ class Configure(commands.Cog):
         "gameserver",
         "Game server related configurations",
     )
-    announcement_templates = config.create_subgroup(
-        "announcement-template",
+    announcement_templates = discord.SlashCommandGroup(
+        "at",
         "Manage reusable announcement templates",
+        default_member_permissions=discord.Permissions(manage_guild=True),
+        contexts={discord.InteractionContextType.guild},
+    )
+    announcement_roles = announcement_templates.create_subgroup(
+        "role", "Manage roles in announcement templates",
+    )
+    announcement_buttons = announcement_templates.create_subgroup(
+        "button", "Manage buttons in announcement templates",
     )
 
     @config.command(name="announcements", description="Set the channel for event announcements")
@@ -118,7 +126,7 @@ class Configure(commands.Cog):
             return
         await ctx.respond(success_message, ephemeral=True)
 
-    @announcement_templates.command(name="role-add", description="Add a role to an announcement template")
+    @announcement_roles.command(name="add", description="Add a role to an announcement template")
     async def add_announcement_role(
         self,
         ctx: discord.ApplicationContext,
@@ -140,7 +148,7 @@ class Configure(commands.Cog):
 
         await self._update_template(ctx, name, add, "Role added to the template.")
 
-    @announcement_templates.command(name="role-remove", description="Remove a role from an announcement template")
+    @announcement_roles.command(name="remove", description="Remove a role from an announcement template")
     async def remove_announcement_role(
         self,
         ctx: discord.ApplicationContext,
@@ -162,7 +170,7 @@ class Configure(commands.Cog):
 
         await self._update_template(ctx, name, remove, "Role removed from the template.")
 
-    @announcement_templates.command(name="button-add", description="Add a link button to an announcement template")
+    @announcement_buttons.command(name="add", description="Add a link button to an announcement template")
     async def add_announcement_button(
         self,
         ctx: discord.ApplicationContext,
@@ -187,7 +195,7 @@ class Configure(commands.Cog):
 
         await self._update_template(ctx, name, add, "Button added to the template.")
 
-    @announcement_templates.command(name="button-remove", description="Remove a button from an announcement template")
+    @announcement_buttons.command(name="remove", description="Remove a button from an announcement template")
     async def remove_announcement_button(
         self,
         ctx: discord.ApplicationContext,
