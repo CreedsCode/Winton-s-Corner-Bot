@@ -146,6 +146,26 @@ class AnnouncementTest(unittest.IsolatedAsyncioTestCase):
         context.value = "completed"
         self.assertEqual(await event_choices(context), [])
 
+    async def test_announce_send_dispatches_event_autocomplete(self):
+        self.guild.fetch_scheduled_events = AsyncMock(return_value=[
+            SimpleNamespace(id=3, name="Raid night", status=discord.ScheduledEventStatus.scheduled)
+        ])
+        bot = discord.Bot()
+        bot.add_cog(Announce(bot))
+        group = next(command for command in bot.pending_application_commands if command.name == "announce")
+        interaction = SimpleNamespace(
+            guild=self.guild,
+            data={"options": [{
+                "name": "send", "type": 1,
+                "options": [{"name": "event", "type": 3, "value": "raid", "focused": True}],
+            }]},
+            response=SimpleNamespace(send_autocomplete_result=AsyncMock()),
+        )
+        context = discord.AutocompleteContext(bot, interaction)
+        await group.invoke_autocomplete_callback(context)
+        choices = interaction.response.send_autocomplete_result.await_args.kwargs["choices"]
+        self.assertEqual([(choice.name, choice.value) for choice in choices], [("Raid night", "3")])
+
     async def test_templates_are_guild_scoped_and_replaceable(self):
         config_store.set_announcement_template(1, "Raid", [3], [("Info", "https://example.com")])
         config_store.set_announcement_template(2, "Raid", [4], [])
@@ -184,6 +204,28 @@ class AnnouncementTest(unittest.IsolatedAsyncioTestCase):
         await Configure.set_announcements_channel.callback(self.config, self.ctx, self.channel)
         self.assertEqual(config_store.get_announcements_channel(1), 2)
         self.assertIn("Manage Server", self.ctx.respond.await_args.args[0])
+
+    async def test_announcement_channel_can_be_configured_and_posted_to(self):
+        channel = discord.TextChannel(
+            state=MagicMock(), guild=self.guild,
+            data={"id": "22", "name": "announcements", "type": discord.ChannelType.news.value},
+        )
+        self.guild.get_channel.return_value = channel
+        await Configure.set_announcements_channel.callback(self.config, self.ctx, channel)
+        self.assertEqual(config_store.get_announcements_channel(1), 22)
+        with patch.object(discord.TextChannel, "send", new_callable=AsyncMock) as send:
+            await Announce.announce.callback(self.cog, self.ctx, "3", None)
+            self.assertEqual(send.await_args.args[0], "https://discord.gg/old?event=3")
+
+    async def test_announcement_channel_picker_accepts_text_and_news(self):
+        bot = discord.Bot()
+        bot.add_cog(Configure(bot))
+        config = next(command for command in bot.pending_application_commands if command.name == "config")
+        command = next(option for option in config.to_dict()["options"] if option["name"] == "announcements")
+        self.assertEqual(
+            set(command["options"][0]["channel_types"]),
+            {discord.ChannelType.text.value, discord.ChannelType.news.value},
+        )
 
     async def test_incremental_template_edits_preserve_other_fields(self):
         role = MagicMock(spec=discord.Role)

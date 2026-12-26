@@ -81,7 +81,7 @@ Join events are not stored locally.
 - `/invite @user [duration]` - Temporarily allow a user to view your current voice channel until they join or the duration expires (default 10 minutes, maximum 90)
 - `/vcusers` - Show users in your current voice channel
 - `/config quickchannel <channel> <category>` - Set the join channel and category for temporary voice channels
-- `/config announcements <channel>` - Set the event announcement channel for this server
+- `/config announcements <channel>` - Set a text or Announcement channel for this server
 - `/announce create <name>` - Create an empty template
 - `/announce role add <name> <role>` - Add a role to ping
 - `/announce role remove <name> <role>` - Remove a role, including a deleted role

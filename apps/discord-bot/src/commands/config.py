@@ -25,7 +25,11 @@ class Configure(commands.Cog):
     async def set_announcements_channel(
         self,
         ctx: discord.ApplicationContext,
-        channel: discord.Option(discord.TextChannel, "Channel for event announcements"),
+        channel: discord.Option(
+            discord.TextChannel,
+            "Channel for event announcements",
+            channel_types=[discord.ChannelType.text, discord.ChannelType.news],
+        ),
     ):
         if not await can_configure_announcements(ctx):
             return
