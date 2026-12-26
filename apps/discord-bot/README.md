@@ -82,20 +82,22 @@ Join events are not stored locally.
 - `/vcusers` - Show users in your current voice channel
 - `/config quickchannel <channel> <category>` - Set the join channel and category for temporary voice channels
 - `/config announcements <channel>` - Set the event announcement channel for this server
-- `/at create <name>` - Create an empty template
-- `/at role add <name> <role>` - Add a role to ping
-- `/at role remove <name> <role>` - Remove a role, including a deleted role
-- `/at button add <name> <label> <url>` - Add a link button
-- `/at button remove <name> <label>` - Remove a button by its label
-- `/at list [name]` - List templates, or show the roles and buttons in one template
-- `/at delete <name>` - Delete a template
-- `/announce <event> [template]` - Post a scheduled or active event using an optional template
+- `/announce create <name>` - Create an empty template
+- `/announce role add <name> <role>` - Add a role to ping
+- `/announce role remove <name> <role>` - Remove a role, including a deleted role
+- `/announce button add <name> <label> <url>` - Add a link button
+- `/announce button remove <name> <label>` - Remove a button by its label
+- `/announce list [name]` - List templates, or show the roles and buttons in one template
+- `/announce delete <name>` - Delete a template
+- `/announce send <event> [template]` - Post a scheduled or active event using an optional template
 
-The event and template options offer searchable suggestions. `/announce` defaults to members
-with **Manage Events**; server administrators can adjust command access. Announcement
-configuration requires **Manage Server**.
+The event and template options offer searchable suggestions. The `/announce` command group
+defaults to members with **Manage Events**; server administrators can adjust command access.
+Template management also requires **Manage Server**, as does announcement channel configuration.
+Someone with **Manage Server** but not **Manage Events** needs command access granted by an
+administrator before they can manage templates.
 
-For example, use `/at button add` with the template name,
+For example, use `/announce button add` with the template name,
 label `Event details`, and URL `https://example.com/event`. Templates can include up to
 five buttons and ping up to five roles. Adding or removing one leaves the others unchanged.
 

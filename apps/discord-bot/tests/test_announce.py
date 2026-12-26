@@ -10,8 +10,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import discord
 
-from commands.announce import Announce, event_choices, template_choices, validate_buttons
-from commands.config import Configure, template_button_choices, template_role_choices
+from commands.announce import (
+    Announce, event_choices, template_button_choices, template_choices, template_role_choices, validate_buttons,
+)
+from commands.config import Configure
 from stores import config_store, db
 
 
@@ -188,22 +190,22 @@ class AnnouncementTest(unittest.IsolatedAsyncioTestCase):
         role.id = 4
         role.guild = self.guild
         role.is_default.return_value = False
-        await Configure.create_announcement_template.callback(self.config, self.ctx, "raid")
-        await Configure.add_announcement_role.callback(self.config, self.ctx, "RAID", role)
-        await Configure.add_announcement_button.callback(
-            self.config, self.ctx, "raid", "Details", "https://example.com"
+        await Announce.create_announcement_template.callback(self.cog, self.ctx, "raid")
+        await Announce.add_announcement_role.callback(self.cog, self.ctx, "RAID", role)
+        await Announce.add_announcement_button.callback(
+            self.cog, self.ctx, "raid", "Details", "https://example.com"
         )
-        await Configure.add_announcement_button.callback(
-            self.config, self.ctx, "raid", "Stream", "https://example.com/live;quality=high"
+        await Announce.add_announcement_button.callback(
+            self.cog, self.ctx, "raid", "Stream", "https://example.com/live;quality=high"
         )
         self.assertEqual(
             config_store.get_announcement_template(1, "raid"),
             ([4], [["Details", "https://example.com"], ["Stream", "https://example.com/live;quality=high"]]),
         )
-        await Configure.create_announcement_template.callback(self.config, self.ctx, "RAID")
+        await Announce.create_announcement_template.callback(self.cog, self.ctx, "RAID")
         self.assertIn("already exists", self.ctx.respond.await_args.args[0])
-        await Configure.remove_announcement_role.callback(self.config, self.ctx, "raid", "4")
-        await Configure.remove_announcement_button.callback(self.config, self.ctx, "raid", "details")
+        await Announce.remove_announcement_role.callback(self.cog, self.ctx, "raid", "4")
+        await Announce.remove_announcement_button.callback(self.cog, self.ctx, "raid", "details")
         self.assertEqual(
             config_store.get_announcement_template(1, "raid"),
             ([], [["Stream", "https://example.com/live;quality=high"]]),
@@ -219,31 +221,31 @@ class AnnouncementTest(unittest.IsolatedAsyncioTestCase):
         role.guild = self.guild
         role.is_default.return_value = False
         role.id = 4
-        await Configure.add_announcement_role.callback(self.config, self.ctx, "raid", role)
+        await Announce.add_announcement_role.callback(self.cog, self.ctx, "raid", role)
         self.assertIn("already", self.ctx.respond.await_args.args[0])
         role.id = 6
-        await Configure.add_announcement_role.callback(self.config, self.ctx, "raid", role)
+        await Announce.add_announcement_role.callback(self.cog, self.ctx, "raid", role)
         self.assertIn("at most five", self.ctx.respond.await_args.args[0])
         role.is_default.return_value = True
-        await Configure.add_announcement_role.callback(self.config, self.ctx, "raid", role)
+        await Announce.add_announcement_role.callback(self.cog, self.ctx, "raid", role)
         self.assertIn("@everyone", self.ctx.respond.await_args.args[0])
-        await Configure.add_announcement_button.callback(
-            self.config, self.ctx, "raid", "button 1", "https://example.com"
+        await Announce.add_announcement_button.callback(
+            self.cog, self.ctx, "raid", "button 1", "https://example.com"
         )
         self.assertIn("already", self.ctx.respond.await_args.args[0])
-        await Configure.add_announcement_button.callback(
-            self.config, self.ctx, "raid", "Extra", "https://example.com"
+        await Announce.add_announcement_button.callback(
+            self.cog, self.ctx, "raid", "Extra", "https://example.com"
         )
         self.assertIn("at most five", self.ctx.respond.await_args.args[0])
-        await Configure.add_announcement_button.callback(
-            self.config, self.ctx, "raid", "Bad", "javascript:alert(1)"
+        await Announce.add_announcement_button.callback(
+            self.cog, self.ctx, "raid", "Bad", "javascript:alert(1)"
         )
         self.assertIn("valid HTTP", self.ctx.respond.await_args.args[0])
-        await Configure.remove_announcement_role.callback(self.config, self.ctx, "raid", "not a role")
+        await Announce.remove_announcement_role.callback(self.cog, self.ctx, "raid", "not a role")
         self.assertIn("Select a role", self.ctx.respond.await_args.args[0])
-        await Configure.remove_announcement_button.callback(self.config, self.ctx, "raid", "missing")
+        await Announce.remove_announcement_button.callback(self.cog, self.ctx, "raid", "missing")
         self.assertIn("not in", self.ctx.respond.await_args.args[0])
-        await Configure.remove_announcement_button.callback(self.config, self.ctx, "missing", "missing")
+        await Announce.remove_announcement_button.callback(self.cog, self.ctx, "missing", "missing")
         self.assertIn("does not exist", self.ctx.respond.await_args.args[0])
         self.assertEqual(config_store.get_announcement_template(1, "raid"), original)
 
@@ -257,7 +259,7 @@ class AnnouncementTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(roles[0].value, "42")
         self.assertIn("Deleted", roles[0].name)
         self.assertEqual(await template_button_choices(context), ["Info"])
-        await Configure.remove_announcement_role.callback(self.config, self.ctx, "raid", roles[0].value)
+        await Announce.remove_announcement_role.callback(self.cog, self.ctx, "raid", roles[0].value)
         self.assertEqual(
             config_store.get_announcement_template(1, "raid"), ([], [["Info", "https://example.com"]])
         )
@@ -266,23 +268,23 @@ class AnnouncementTest(unittest.IsolatedAsyncioTestCase):
         self.ctx.author.guild_permissions.manage_guild = False
         role = MagicMock()
         commands = [
-            (Configure.create_announcement_template, ("test",)),
-            (Configure.add_announcement_role, ("test", role)),
-            (Configure.remove_announcement_role, ("test", "4")),
-            (Configure.add_announcement_button, ("test", "Info", "https://example.com")),
-            (Configure.remove_announcement_button, ("test", "Info")),
-            (Configure.list_announcement_templates, (None,)),
-            (Configure.delete_announcement_template, ("test",)),
+            (Announce.create_announcement_template, ("test",)),
+            (Announce.add_announcement_role, ("test", role)),
+            (Announce.remove_announcement_role, ("test", "4")),
+            (Announce.add_announcement_button, ("test", "Info", "https://example.com")),
+            (Announce.remove_announcement_button, ("test", "Info")),
+            (Announce.list_announcement_templates, (None,)),
+            (Announce.delete_announcement_template, ("test",)),
         ]
         for command, args in commands:
             with self.subTest(command=command.name):
-                await command.callback(self.config, self.ctx, *args)
+                await command.callback(self.cog, self.ctx, *args)
                 self.assertIn("Manage Server", self.ctx.respond.await_args.args[0])
         self.assertIsNone(config_store.get_announcement_template(1, "test"))
 
     async def test_template_list_shows_details_and_splits_long_lists(self):
         config_store.set_announcement_template(1, "raid", [42], [("Info", "https://example.com")])
-        await Configure.list_announcement_templates.callback(self.config, self.ctx, "raid")
+        await Announce.list_announcement_templates.callback(self.cog, self.ctx, "raid")
         message = self.ctx.respond.await_args.args[0]
         self.assertIn("<@&42>", message)
         self.assertIn("https://example.com", message)
@@ -290,7 +292,7 @@ class AnnouncementTest(unittest.IsolatedAsyncioTestCase):
         for index in range(45):
             config_store.create_announcement_template(1, f"{index:02} " + "x" * 90)
         self.ctx.respond.reset_mock()
-        await Configure.list_announcement_templates.callback(self.config, self.ctx, None)
+        await Announce.list_announcement_templates.callback(self.cog, self.ctx, None)
         messages = [self.ctx.respond.await_args.args[0]] + [
             call.args[0] for call in self.ctx.followup.send.await_args_list
         ]
@@ -305,20 +307,27 @@ class AnnouncementTest(unittest.IsolatedAsyncioTestCase):
         command = next(command for command in bot.pending_application_commands if command.name == "announce")
         data = command.to_dict()
         self.assertEqual(data["default_member_permissions"], discord.Permissions(manage_events=True).value)
-        self.assertTrue(data["options"][0]["autocomplete"])
-        self.assertTrue(data["options"][1]["autocomplete"])
+        send = next(option for option in data["options"] if option["name"] == "send")
+        self.assertEqual(send["type"], 1)
+        fields = {option["name"]: option for option in send["options"]}
+        self.assertTrue(fields["event"]["required"])
+        self.assertTrue(fields["event"]["autocomplete"])
+        self.assertFalse(fields["template"]["required"])
+        self.assertTrue(fields["template"]["autocomplete"])
 
-    async def test_template_commands_register_under_at(self):
+    async def test_template_commands_register_under_announce(self):
         bot = discord.Bot()
         bot.add_cog(Configure(bot))
+        bot.add_cog(Announce(bot))
         commands = {command.name: command.to_dict() for command in bot.pending_application_commands}
         self.assertNotIn("announcement-template", {option["name"] for option in commands["config"]["options"]})
-        group = commands["at"]
-        self.assertEqual(group["default_member_permissions"], discord.Permissions(manage_guild=True).value)
+        self.assertNotIn("at", commands)
+        group = commands["announce"]
+        self.assertEqual(group["default_member_permissions"], discord.Permissions(manage_events=True).value)
         self.assertEqual(group["contexts"], [discord.InteractionContextType.guild.value])
         self.assertEqual(
             {option["name"] for option in group["options"]},
-            {"create", "role", "button", "list", "delete"},
+            {"send", "create", "role", "button", "list", "delete"},
         )
         subgroups = {option["name"]: option for option in group["options"]}
         for subgroup in ("role", "button"):
