@@ -17,6 +17,7 @@ misconfigured or channel setup fails, the bot logs an error and does not move th
 New quick channels are public by default. Each user can change their own default per server
 with the visibility dropdown in `/setup`; this affects future
 channels only. Public channels allow `@everyone` **View Channel** and **Read Message History**.
+Private and regulars channels include their selected visibility in their name.
 Regulars channels deny **View Channel** to `@everyone` and allow the configured regulars
 role **View Channel** and **Read Message History**. If the role is unset or deleted, they are
 created as private channels and the bot logs a warning. Users with Administrator or an

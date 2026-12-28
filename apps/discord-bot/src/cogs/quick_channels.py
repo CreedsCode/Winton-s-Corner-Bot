@@ -157,8 +157,9 @@ class QuickChannels(commands.Cog):
                     "Regulars role %s is unavailable in guild %s; creating a private quick channel for user %s.",
                     regulars_role_id, member.guild.id, member.id,
                 )
+        visibility_label = "" if visibility == "public" else f"{visibility.title()} "
         quick_channel = await member.guild.create_voice_channel(
-            name=member.display_name + "'s Channel",
+            name=f"{member.display_name}'s {visibility_label}Channel",
             category=category,
             bitrate=member.guild.bitrate_limit,
         )

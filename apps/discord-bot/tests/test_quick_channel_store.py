@@ -174,6 +174,7 @@ class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
                 )
 
                 self.assertEqual(guild.create_voice_channel.await_args.kwargs["category"], category)
+                self.assertEqual(guild.create_voice_channel.await_args.kwargs["name"], "Member's Channel")
                 self.assertNotIn("overwrites", guild.create_voice_channel.await_args.kwargs)
                 created_channel = channels[0]
                 overwrites = created_channel.applied
@@ -223,6 +224,7 @@ class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
                 await cog.on_voice_state_update(
                     member, SimpleNamespace(channel=None), SimpleNamespace(channel=SimpleNamespace(id=2))
                 )
+                self.assertEqual(guild.create_voice_channel.await_args.kwargs["name"], "Member's Private Channel")
                 overwrites = channels[-1].applied
                 self.assertNotIn(guild.default_role, overwrites)
                 self.assertFalse(inherited[guild.default_role].view_channel)
@@ -334,6 +336,7 @@ class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
                     return channels[-1].applied
 
                 overwrites = await create()
+                self.assertEqual(guild.create_voice_channel.await_args.kwargs["name"], "Member's Regulars Channel")
                 guild.get_role.assert_called_with(99)
                 self.assertNotIn(guild.default_role, overwrites)
                 self.assertFalse(inherited[guild.default_role].view_channel)
@@ -359,6 +362,9 @@ class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
                         guild.default_role.is_default.return_value = True
                         with self.assertLogs("cogs.quick_channels", level="WARNING"):
                             overwrites = await create()
+                        self.assertEqual(
+                            guild.create_voice_channel.await_args.kwargs["name"], "Member's Regulars Channel"
+                        )
                         self.assertEqual(set(overwrites), {member})
                         self.assertFalse(inherited[guild.default_role].view_channel)
                         self.assertTrue(overwrites[member].view_channel)
