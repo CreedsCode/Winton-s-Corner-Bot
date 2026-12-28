@@ -13,6 +13,7 @@
         content="Monke, Overwatch 2, Discord, Gaming Community, OW2, Team Finder, Overwatch Discord, Gaming Server">
     <meta name="author" content="Monke">
     <meta name="robots" content="index, follow">
+    <meta http-equiv="refresh" content="2; url=https://discord.gg/GbjrfMQey2">
 
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://winton.pro/">
@@ -31,6 +32,7 @@
 
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="canonical" href="https://monke.pro/">
+    <link rel="stylesheet" href="/assets/home_style.css">
 
     <script>
         !function (t, e) { var o, n, p, r; e.__SV || (window.posthog && window.posthog.__loaded) || (window.posthog = e, e._i = [], e.init = function (i, s, a) { function g(t, e) { var o = e.split("."); 2 == o.length && (t = t[o[0]], e = o[1]), t[e] = function () { t.push([e].concat(Array.prototype.slice.call(arguments, 0))) } } (p = t.createElement("script")).type = "text/javascript", p.crossOrigin = "anonymous", p.async = !0, p.src = s.api_host.replace(".i.posthog.com", "-assets.i.posthog.com") + "/static/array.js", (r = t.getElementsByTagName("script")[0]).parentNode.insertBefore(p, r); var u = e; for (void 0 !== a ? u = e[a] = [] : a = "posthog", u.people = u.people || [], u.toString = function (t) { var e = "posthog"; return "posthog" !== a && (e += "." + a), t || (e += " (stub)"), e }, u.people.toString = function () { return u.toString(1) + ".people (stub)" }, o = "init Xr es pi Zr rs Kr Qr capture Ni calculateEventProperties os register register_once register_for_session unregister unregister_for_session ds getFeatureFlag getFeatureFlagPayload isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSurveysLoaded onSessionId getSurveys getActiveMatchingSurveys renderSurvey displaySurvey cancelPendingSurvey canRenderSurvey canRenderSurveyAsync identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException startExceptionAutocapture stopExceptionAutocapture loadToolbar get_property getSessionProperty us ns createPersonProfile hs Vr vs opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing get_explicit_consent_status is_capturing clear_opt_in_out_capturing ss debug O ls getPageViewId captureTraceFeedback captureTraceMetric qr".split(" "), n = 0; n < o.length; n++)g(u, o[n]); e._i.push([i, s, a]) }, e.__SV = 1) }(document, window.posthog || []);
@@ -42,66 +44,44 @@
     </script>
 
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+        .redirect-wrap {
+            flex: 1;
             display: flex;
             justify-content: center;
             align-items: center;
-            min-height: 100vh;
-            text-align: center;
             padding: 20px;
-        }
-
-        .container {
-            max-width: 600px;
-        }
-
-        h1 {
-            font-size: 3rem;
-            margin-bottom: 1rem;
-            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
-        }
-
-        p {
-            font-size: 1.2rem;
-            margin-bottom: 2rem;
-            opacity: 0.9;
         }
 
         .redirect-info {
-            background: rgba(255, 255, 255, 0.1);
-            padding: 20px;
-            border-radius: 10px;
-            backdrop-filter: blur(10px);
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
         }
 
-        a {
-            color: white;
-            text-decoration: none;
-            font-weight: bold;
-            border: 2px solid white;
-            padding: 12px 30px;
-            border-radius: 5px;
+        .redirect-info h1 {
+            color: var(--yellow);
+            font-size: clamp(1rem, 3vw, 1.5rem);
+            line-height: 1.5;
+            margin-bottom: 1rem;
+        }
+
+        .redirect-info .discord-join-btn {
             display: inline-block;
-            transition: all 0.3s ease;
+            max-width: 100%;
+            padding: 8px 18px;
+            font-family: 'VT323', monospace;
+            font-size: 1.25rem;
+            line-height: 1.3;
         }
 
-        a:hover {
-            background: white;
-            color: #667eea;
+        .redirect-info .discord-join-btn:focus-visible {
+            background: var(--teal);
+            color: var(--bg);
         }
 
         .spinner {
-            border: 3px solid rgba(255, 255, 255, 0.3);
-            border-top: 3px solid white;
+            border: 3px solid var(--border);
+            border-top-color: var(--primary);
             border-radius: 50%;
             width: 40px;
             height: 40px;
@@ -110,30 +90,29 @@
         }
 
         @keyframes spin {
-            0% {
-                transform: rotate(0deg);
-            }
+            to { transform: rotate(360deg); }
+        }
 
-            100% {
-                transform: rotate(360deg);
+        @media (prefers-reduced-motion: reduce) {
+            .spinner {
+                animation: none;
             }
         }
     </style>
 </head>
 
 <body>
-    <div class="container">
-        <h1>🦍 Monke</h1>
-        <p>Overwatch 2 Discord Community</p>
-        <div class="redirect-info">
-            <div class="spinner"></div>
+    <main class="redirect-wrap">
+        <div class="redirect-info section pixel-box">
+            <h1>🦍 Winton’s</h1>
+            <p>Overwatch Discord Community</p>
+            <div class="spinner" aria-hidden="true"></div>
             <p>Redirecting to Discord...</p>
-            <a href="https://discord.gg/GbjrfMQey2">Click here if you're not redirected automatically</a>
+            <a class="discord-join-btn" href="https://discord.gg/GbjrfMQey2">Click here if you're not redirected automatically</a>
         </div>
-    </div>
+    </main>
 
     <script>
-        // Wait for PostHog to capture pageview before redirecting
         setTimeout(function () {
             window.location.href = "https://discord.gg/GbjrfMQey2";
         }, 500);

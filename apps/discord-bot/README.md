@@ -7,6 +7,17 @@ A Discord bot with dynamic voice channels and invite conversion analytics.
 - 📊 Discord invite conversion tracking with PostHog analytics
 - 🎤 Dynamic voice channel creation
 - 📈 Real-time conversion metrics
+- 📣 Scheduled event announcements with reusable templates
+
+Quick channels give their creator **Move Members** and **Manage Channels**. The bot's
+highest role also receives **View Channel**, **Connect**, and **Manage Channels**; if that
+role is `@everyone`, the permissions are granted to the bot directly instead.
+New quick channels are public by default. Each user can change their own default per server
+with the visibility dropdown in `/setup`; this affects future
+channels only. Regulars channels deny **View Channel** to `@everyone` and allow the
+configured regulars role to view and connect. If the role is unset or deleted, they are
+created as private channels and the bot logs a warning. Users with Administrator or an
+explicit allow may still be able to see restricted channels.
 
 ## Setup
 
@@ -80,10 +91,37 @@ Join events are not stored locally.
 - `/invite @user [duration]` - Temporarily allow a user to view your current voice channel until they join or the duration expires (default 10 minutes, maximum 90)
 - `/vcusers` - Show users in your current voice channel
 - `/config quickchannel <channel> <category>` - Set the join channel and category for temporary voice channels
+- `/config regulars [role]` - Set the regulars role, or clear it by omitting the role
+- `/setup` - Choose public, regulars, or private visibility for your future quick channels
+- `/config announcements <channel>` - Set a text or Announcement channel for this server
+- `/template create <name>` - Create an empty template
+- `/template role add <name> <role>` - Add a role to ping
+- `/template role remove <name> <role>` - Remove a role, including a deleted role
+- `/template button add <name> <label> <url>` - Add a link button
+- `/template button remove <name> <label>` - Remove a button by its label
+- `/template list [name]` - List templates, or show the roles and buttons in one template
+- `/template delete <name>` - Delete a template
+- `/announce <event> [template]` - Post a scheduled or active event using an optional template
+
+The event and template options offer searchable suggestions. `/announce` defaults to members
+with **Manage Events**, while `/template` and `/config` default to members with **Manage Server**.
+Server administrators can adjust command access; template management also requires
+**Manage Server**.
+
+For example, use `/template button add` with the template name,
+label `Event details`, and URL `https://example.com/event`. Templates can include up to
+five buttons and ping up to five roles. Adding or removing one leaves the others unchanged.
+
+Each announcement creates a new permanent, unlimited-use invite in the event's channel, or in
+the first channel in Discord's channel list for an external event. The bot needs **View Channel**
+and **Create Invite** in that channel, and permission to send messages in the announcement
+channel. Roles must be mentionable, or the bot must have
+**Mention @everyone, @here, and All Roles** in that channel.
 
 ### Required Bot Permissions
 
 - `Manage Server` (to access invite information)
+- `Create Invite` in the event's channel (or the first channel for an external event)
 - `Manage Channels` (to create and delete voice channels)
 - `Manage Permissions` in the voice channel (to grant and revoke temporary `/invite` access)
 - `View Channels`

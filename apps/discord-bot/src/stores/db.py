@@ -66,4 +66,55 @@ def init_db():
             )
             """
         )
+        privacy_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(quickchannel_privacy)")
+        }
+        if "private" in privacy_columns:
+            connection.execute("ALTER TABLE quickchannel_privacy RENAME TO quickchannel_privacy_old")
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS quickchannel_privacy (
+                guild_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                visibility TEXT NOT NULL CHECK (visibility IN ('public', 'private', 'regulars')),
+                PRIMARY KEY (guild_id, user_id)
+            )
+            """
+        )
+        if "private" in privacy_columns:
+            connection.execute(
+                """
+                INSERT INTO quickchannel_privacy (guild_id, user_id, visibility)
+                SELECT guild_id, user_id, CASE private WHEN 0 THEN 'public' WHEN 1 THEN 'private' END
+                FROM quickchannel_privacy_old
+                """
+            )
+            connection.execute("DROP TABLE quickchannel_privacy_old")
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS regulars_config (
+                guild_id INTEGER PRIMARY KEY,
+                role_id INTEGER NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS announcement_config (
+                guild_id INTEGER PRIMARY KEY,
+                channel_id INTEGER NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS announcement_templates (
+                guild_id INTEGER NOT NULL,
+                name TEXT NOT NULL COLLATE NOCASE,
+                role_ids TEXT NOT NULL,
+                buttons TEXT NOT NULL,
+                PRIMARY KEY (guild_id, name)
+            )
+            """
+        )
         connection.commit()

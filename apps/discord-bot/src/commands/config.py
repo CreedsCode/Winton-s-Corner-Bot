@@ -12,13 +12,54 @@ class Configure(commands.Cog):
     config = discord.SlashCommandGroup(
         "config",
         "Configuration commands",
-        default_permission=False
+        default_member_permissions=discord.Permissions(manage_guild=True)
     )
 
     config_gs = config.create_subgroup(
         "gameserver",
         "Game server related configurations",
     )
+
+    @config.command(name="regulars", description="Set or clear the regulars role")
+    async def set_regulars_role(
+        self,
+        ctx: discord.ApplicationContext,
+        role: discord.Option(discord.Role, "Regulars role; omit to clear", required=False) = None,
+    ):
+        if ctx.guild is None:
+            await ctx.respond("This command can only be used in a server.", ephemeral=True)
+            return
+        if role is not None and (role.guild.id != ctx.guild.id or role.is_default()):
+            await ctx.respond("Choose a server role other than @everyone.", ephemeral=True)
+            return
+        config_store.set_regulars_role(ctx.guild.id, role.id if role is not None else None)
+        if role is None:
+            await ctx.respond("The regulars role has been cleared.", ephemeral=True)
+        else:
+            await ctx.respond(
+                f"The regulars role is now {role.mention}.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+
+    @config.command(name="announcements", description="Set the channel for event announcements")
+    async def set_announcements_channel(
+        self,
+        ctx: discord.ApplicationContext,
+        channel: discord.Option(
+            discord.TextChannel,
+            "Channel for event announcements",
+            channel_types=[discord.ChannelType.text, discord.ChannelType.news],
+        ),
+    ):
+        if ctx.guild is None:
+            await ctx.respond("This command can only be used in a server.", ephemeral=True)
+            return
+        if channel.guild.id != ctx.guild.id:
+            await ctx.respond("The channel must belong to this server.", ephemeral=True)
+            return
+        config_store.set_announcements_channel(ctx.guild.id, channel.id)
+        await ctx.respond(f"Announcements will be posted in {channel.mention}.", ephemeral=True)
 
     @config.command(
         name="quickchannel",
@@ -38,10 +79,6 @@ class Configure(commands.Cog):
     ):
         if ctx.guild is None:
             await ctx.respond("This command can only be used in a server.", ephemeral=True)
-            return
-
-        if not ctx.author.guild_permissions.manage_channels:
-            await ctx.respond("You need `Manage Channels` permission to configure this.", ephemeral=True)
             return
 
         if channel.guild.id != ctx.guild.id or category.guild.id != ctx.guild.id:

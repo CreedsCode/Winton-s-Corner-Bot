@@ -36,6 +36,41 @@ class QuickChannelConfigTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(config_store.get_quick_channel_config(1), (2, 3))
         self.ctx.respond.assert_awaited_once()
 
+    async def test_config_defaults_to_manage_server(self):
+        bot = discord.Bot()
+        bot.add_cog(Configure(bot))
+        command = next(command for command in bot.pending_application_commands if command.name == "config")
+        self.assertEqual(
+            command.to_dict()["default_member_permissions"],
+            discord.Permissions(manage_guild=True).value,
+        )
+        regulars = next(option for option in command.to_dict()["options"] if option["name"] == "regulars")
+        self.assertFalse(regulars["options"][0]["required"])
+
+    async def test_regulars_role_can_be_set_and_cleared_per_guild(self):
+        role = MagicMock(spec=discord.Role)
+        role.id = 99
+        role.guild = self.ctx.guild
+        role.is_default.return_value = False
+        config_store.set_regulars_role(2, 100)
+        await Configure.set_regulars_role.callback(self.cog, self.ctx, role)
+        self.assertEqual(config_store.get_regulars_role(1), 99)
+        await Configure.set_regulars_role.callback(self.cog, self.ctx)
+        self.assertIsNone(config_store.get_regulars_role(1))
+        self.assertEqual(config_store.get_regulars_role(2), 100)
+
+    async def test_regulars_role_rejects_everyone_and_other_guilds(self):
+        role = MagicMock(spec=discord.Role)
+        role.id = 99
+        role.guild = self.ctx.guild
+        role.is_default.return_value = True
+        await Configure.set_regulars_role.callback(self.cog, self.ctx, role)
+        self.assertIsNone(config_store.get_regulars_role(1))
+        role.is_default.return_value = False
+        role.guild = SimpleNamespace(id=2)
+        await Configure.set_regulars_role.callback(self.cog, self.ctx, role)
+        self.assertIsNone(config_store.get_regulars_role(1))
+
     async def test_config_updates_are_isolated_by_guild(self):
         config_store.set_quick_channel_config(1, 2, 3)
         config_store.set_quick_channel_config(4, 5, 6)
@@ -53,11 +88,10 @@ class QuickChannelConfigTest(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("must belong to this server", self.ctx.respond.await_args.args[0])
                 item.guild = self.ctx.guild
 
-    async def test_requires_manage_channels(self):
+    async def test_quick_channel_has_no_additional_manage_channels_check(self):
         self.ctx.author.guild_permissions.manage_channels = False
         await Configure.set_quick_channel.callback(self.cog, self.ctx, self.channel, self.category)
-        self.assertIsNone(config_store.get_quick_channel_config(1))
-        self.assertIn("Manage Channels", self.ctx.respond.await_args.args[0])
+        self.assertEqual(config_store.get_quick_channel_config(1), (2, 3))
 
 
 if __name__ == "__main__":
