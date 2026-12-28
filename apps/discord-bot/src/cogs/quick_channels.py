@@ -22,7 +22,7 @@ class QuickChannelSetupModal(discord.ui.DesignerModal):
                 )
                 for mode, hint in (
                     ("public", "Visible to everyone."),
-                    ("regulars", "Visible to regulars; private if the role is missing."),
+                    ("regulars", "Visible to regulars"),
                     ("private", "Hidden from @everyone."),
                 )
             ],
@@ -55,7 +55,7 @@ class QuickChannels(commands.Cog):
 
     @commands.slash_command(
         name="setup",
-        description="Configure your quick channel preferences",
+        description="Configure your member settings",
         contexts={discord.InteractionContextType.guild},
     )
     async def setup_command(self, ctx: discord.ApplicationContext):
@@ -91,6 +91,16 @@ class QuickChannels(commands.Cog):
         await self._cleanup_stale_quick_channels()
         self._startup_cleanup_done = True
 
+    async def _discard_failed_channel(self, guild_id: int, channel: discord.VoiceChannel):
+        try:
+            await channel.delete(reason="Quick channel setup failed.")
+        except discord.NotFound:
+            pass
+        except discord.HTTPException:
+            logger.exception("Could not delete incomplete quick channel %s in guild %s.", channel.id, guild_id)
+            return
+        quick_channel_store.remove_quick_channel(guild_id, channel.id)
+
     @commands.Cog.listener()
     async def on_voice_state_update(self, member: discord.Member, before: discord.VoiceState, after: discord.VoiceState):
         if before.channel is not None:
@@ -125,23 +135,20 @@ class QuickChannels(commands.Cog):
         if bot_member is None:
             logger.error("Could not create quick channel in guild %s: bot member is unavailable.", member.guild.id)
             return
-        bot_role = bot_member.top_role
-        bot_target = bot_member if bot_role.is_default() else bot_role
+        category_permissions = category.permissions_for(bot_member)
+        if (
+            category.overwrites_for(member.guild.default_role).view_channel is not False
+            or not category_permissions.view_channel
+            or not category_permissions.manage_channels
+            or not category_permissions.manage_roles
+        ):
+            logger.error(
+                "Could not create quick channel in guild %s: category must hide @everyone and give "
+                "the bot View Channel, Manage Channels and Manage Permissions.", member.guild.id,
+            )
+            return
         visibility = config_store.get_quick_channel_visibility(member.guild.id, member.id)
-        private = visibility != "public"
-        creator_overwrite = discord.PermissionOverwrite(move_members=True, manage_channels=True)
-        if private:
-            creator_overwrite.view_channel = True
-            creator_overwrite.connect = True
-        overwrites = {
-            member.guild.default_role: discord.PermissionOverwrite(view_channel=not private),
-            member: creator_overwrite,
-        }
-        bot_overwrite = overwrites.setdefault(bot_target, discord.PermissionOverwrite())
-        bot_overwrite.view_channel = True
-        bot_overwrite.connect = True
-        bot_overwrite.manage_channels = True
-
+        regulars_role = None
         if visibility == "regulars":
             regulars_role_id = config_store.get_regulars_role(member.guild.id)
             regulars_role = member.guild.get_role(regulars_role_id) if regulars_role_id is not None else None
@@ -150,18 +157,54 @@ class QuickChannels(commands.Cog):
                     "Regulars role %s is unavailable in guild %s; creating a private quick channel for user %s.",
                     regulars_role_id, member.guild.id, member.id,
                 )
-            else:
-                regulars_overwrite = overwrites.setdefault(regulars_role, discord.PermissionOverwrite())
-                regulars_overwrite.view_channel = True
-                regulars_overwrite.connect = True
-
         quick_channel = await member.guild.create_voice_channel(
             name=member.display_name + "'s Channel",
             category=category,
             bitrate=member.guild.bitrate_limit,
-            overwrites=overwrites,
         )
         quick_channel_store.add_quick_channel(member.guild.id, quick_channel.id)
+        inherited_permissions = quick_channel.permissions_for(bot_member)
+        if (
+            quick_channel.overwrites_for(member.guild.default_role).view_channel is not False
+            or not inherited_permissions.view_channel
+            or not inherited_permissions.manage_channels
+            or not inherited_permissions.manage_roles
+        ):
+            logger.error(
+                "Quick channel %s in guild %s did not inherit the required category permissions.",
+                quick_channel.id, member.guild.id,
+            )
+            await self._discard_failed_channel(member.guild.id, quick_channel)
+            return
+
+        overwrites = {}
+
+        def overwrite_for(target):
+            if target not in overwrites:
+                overwrites[target] = quick_channel.overwrites_for(target)
+            return overwrites[target]
+
+        creator_overwrite = overwrite_for(member)
+        creator_overwrite.view_channel = True
+        creator_overwrite.read_message_history = True
+        creator_overwrite.move_members = True
+        creator_overwrite.manage_channels = True
+        if regulars_role is not None and not regulars_role.is_default():
+            regulars_overwrite = overwrite_for(regulars_role)
+            regulars_overwrite.view_channel = True
+            regulars_overwrite.read_message_history = True
+        if visibility == "public":
+            everyone_overwrite = overwrite_for(member.guild.default_role)
+            everyone_overwrite.view_channel = True
+            everyone_overwrite.read_message_history = True
+
+        try:
+            for target, overwrite in overwrites.items():
+                await quick_channel.set_permissions(target, overwrite=overwrite)
+        except discord.HTTPException:
+            logger.exception("Could not configure quick channel %s in guild %s.", quick_channel.id, member.guild.id)
+            await self._discard_failed_channel(member.guild.id, quick_channel)
+            return
         await member.move_to(quick_channel)
 
 

@@ -111,26 +111,62 @@ class QuickChannelStoreTest(unittest.TestCase):
 
 
 class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
+    def make_voice_setup(self):
+        guild = MagicMock()
+        guild.id = 1
+        guild.bitrate_limit = 64000
+        guild.me.top_role.is_default.return_value = False
+        category = MagicMock(spec=discord.CategoryChannel)
+        inherited = {
+            guild.default_role: discord.PermissionOverwrite(view_channel=False, connect=False),
+            guild.me.top_role: discord.PermissionOverwrite(
+                view_channel=True, manage_channels=True, manage_roles=True
+            ),
+        }
+        bot_permissions = SimpleNamespace(view_channel=True, manage_channels=True, manage_roles=True)
+        category.permissions_for.return_value = bot_permissions
+
+        def clone_overwrite(overwrite):
+            return discord.PermissionOverwrite.from_pair(*overwrite.pair())
+
+        category.overwrites_for.side_effect = lambda target: clone_overwrite(
+            inherited.get(target, discord.PermissionOverwrite())
+        )
+        guild.get_channel.return_value = category
+        channels = []
+
+        async def create_voice_channel(**kwargs):
+            channel = MagicMock(spec=discord.VoiceChannel)
+            channel.id = 4 + len(channels)
+            channel.permissions_for.return_value = bot_permissions
+            channel.overwrites_for.side_effect = lambda target: clone_overwrite(
+                inherited.get(target, discord.PermissionOverwrite())
+            )
+            channel.applied = {}
+
+            async def set_permissions(target, *, overwrite):
+                channel.applied[target] = clone_overwrite(overwrite)
+
+            channel.set_permissions = AsyncMock(side_effect=set_permissions)
+            channel.delete = AsyncMock()
+            channels.append(channel)
+            return channel
+
+        guild.create_voice_channel = AsyncMock(side_effect=create_voice_channel)
+        member = MagicMock()
+        member.id = 10
+        member.guild = guild
+        member.display_name = "Member"
+        member.move_to = AsyncMock()
+        return guild, member, category, inherited, channels
+
     async def test_joining_configured_channel_creates_and_stores_channel(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(db, "DB_PATH", Path(directory) / "bot.db"):
                 db.init_db()
                 config_store.set_quick_channel_config(1, 2, 3)
-                category = MagicMock(spec=discord.CategoryChannel)
-                created_channel = SimpleNamespace(id=4)
-                guild = MagicMock()
-                guild.id = 1
-                guild.bitrate_limit = 64000
-                bot_role = MagicMock(spec=discord.Role)
-                bot_role.is_default.return_value = False
-                guild.me.top_role = bot_role
-                guild.get_channel.return_value = category
-                guild.create_voice_channel = AsyncMock(return_value=created_channel)
-                member = MagicMock()
-                member.id = 10
-                member.guild = guild
-                member.display_name = "Member"
-                member.move_to = AsyncMock()
+                guild, member, category, inherited, channels = self.make_voice_setup()
+                inherited[member] = discord.PermissionOverwrite(speak=False, connect=False)
                 cog = QuickChannels(MagicMock())
 
                 await cog.on_voice_state_update(
@@ -138,49 +174,40 @@ class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
                 )
 
                 self.assertEqual(guild.create_voice_channel.await_args.kwargs["category"], category)
-                overwrites = guild.create_voice_channel.await_args.kwargs["overwrites"]
-                self.assertEqual(set(overwrites), {member, bot_role, guild.default_role})
+                self.assertNotIn("overwrites", guild.create_voice_channel.await_args.kwargs)
+                created_channel = channels[0]
+                overwrites = created_channel.applied
+                self.assertEqual(set(overwrites), {member, guild.default_role})
                 self.assertTrue(overwrites[guild.default_role].view_channel)
+                self.assertFalse(overwrites[guild.default_role].connect)
+                self.assertTrue(overwrites[guild.default_role].read_message_history)
                 self.assertTrue(overwrites[member].move_members)
                 self.assertTrue(overwrites[member].manage_channels)
-                self.assertTrue(overwrites[bot_role].view_channel)
-                self.assertTrue(overwrites[bot_role].connect)
-                self.assertIsNone(overwrites[bot_role].move_members)
-                self.assertTrue(overwrites[bot_role].manage_channels)
-                self.assertIsNone(overwrites[bot_role].manage_roles)
+                self.assertTrue(overwrites[member].view_channel)
+                self.assertFalse(overwrites[member].connect)
+                self.assertFalse(overwrites[member].speak)
+                self.assertNotIn(guild.me, overwrites)
+                self.assertTrue(inherited[guild.me.top_role].manage_roles)
+                self.assertEqual(created_channel.set_permissions.await_args_list[-1].args[0], guild.default_role)
                 self.assertTrue(quick_channel_store.is_quick_channel(1, 4))
                 member.move_to.assert_awaited_once_with(created_channel)
 
-    async def test_default_bot_role_grants_permission_only_to_bot(self):
+    async def test_inherited_bot_member_overwrite_is_not_changed(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(db, "DB_PATH", Path(directory) / "bot.db"):
                 db.init_db()
                 config_store.set_quick_channel_config(1, 2, 3)
-                guild = MagicMock()
-                guild.id = 1
-                guild.get_channel.return_value = MagicMock(spec=discord.CategoryChannel)
-                guild.create_voice_channel = AsyncMock(return_value=SimpleNamespace(id=4))
-                bot_member = guild.me
-                bot_role = bot_member.top_role
-                bot_role.is_default.return_value = True
-                member = MagicMock()
-                member.id = 10
-                member.guild = guild
-                member.display_name = "Member"
-                member.move_to = AsyncMock()
+                guild, member, _, inherited, channels = self.make_voice_setup()
+                inherited[guild.me] = discord.PermissionOverwrite(manage_roles=True, speak=False, connect=False)
 
                 await QuickChannels(MagicMock()).on_voice_state_update(
                     member, SimpleNamespace(channel=None), SimpleNamespace(channel=SimpleNamespace(id=2))
                 )
 
-                overwrites = guild.create_voice_channel.await_args.kwargs["overwrites"]
-                self.assertIn(bot_member, overwrites)
-                self.assertNotIn(bot_role, overwrites)
-                self.assertTrue(overwrites[bot_member].view_channel)
-                self.assertTrue(overwrites[bot_member].connect)
-                self.assertTrue(overwrites[bot_member].manage_channels)
-                self.assertIsNone(overwrites[bot_member].manage_roles)
-                self.assertIsNone(overwrites[bot_member].move_members)
+                overwrites = channels[0].applied
+                self.assertNotIn(guild.me, overwrites)
+                self.assertTrue(inherited[guild.me].manage_roles)
+                self.assertFalse(inherited[guild.me].speak)
                 self.assertTrue(overwrites[member].manage_channels)
 
     async def test_private_preference_affects_only_creators_future_channels(self):
@@ -188,34 +215,28 @@ class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
             with patch.object(db, "DB_PATH", Path(directory) / "bot.db"):
                 db.init_db()
                 config_store.set_quick_channel_config(1, 2, 3)
-                guild = MagicMock()
-                guild.id = 1
-                guild.me.top_role.is_default.return_value = False
-                guild.get_channel.return_value = MagicMock(spec=discord.CategoryChannel)
-                guild.create_voice_channel = AsyncMock(return_value=SimpleNamespace(id=4))
-                member = MagicMock()
-                member.id = 10
-                member.guild = guild
-                member.display_name = "Member"
-                member.move_to = AsyncMock()
+                guild, member, _, inherited, channels = self.make_voice_setup()
+                inherited[member] = discord.PermissionOverwrite(read_message_history=False)
                 cog = QuickChannels(MagicMock())
                 config_store.set_quick_channel_visibility(1, 10, "private")
 
                 await cog.on_voice_state_update(
                     member, SimpleNamespace(channel=None), SimpleNamespace(channel=SimpleNamespace(id=2))
                 )
-                overwrites = guild.create_voice_channel.await_args.kwargs["overwrites"]
-                self.assertFalse(overwrites[guild.default_role].view_channel)
+                overwrites = channels[-1].applied
+                self.assertNotIn(guild.default_role, overwrites)
+                self.assertFalse(inherited[guild.default_role].view_channel)
                 self.assertTrue(overwrites[member].view_channel)
-                self.assertTrue(overwrites[member].connect)
-                self.assertTrue(overwrites[guild.me.top_role].view_channel)
+                self.assertTrue(overwrites[member].read_message_history)
+                self.assertIsNone(overwrites[member].connect)
+                self.assertNotIn(guild.me, overwrites)
                 self.assertTrue(overwrites[member].manage_channels)
 
                 member.id = 11
                 await cog.on_voice_state_update(
                     member, SimpleNamespace(channel=None), SimpleNamespace(channel=SimpleNamespace(id=2))
                 )
-                overwrites = guild.create_voice_channel.await_args.kwargs["overwrites"]
+                overwrites = channels[-1].applied
                 self.assertTrue(overwrites[guild.default_role].view_channel)
 
                 member.id = 10
@@ -223,15 +244,16 @@ class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
                 await cog.on_voice_state_update(
                     member, SimpleNamespace(channel=None), SimpleNamespace(channel=SimpleNamespace(id=2))
                 )
-                overwrites = guild.create_voice_channel.await_args.kwargs["overwrites"]
+                overwrites = channels[-1].applied
                 self.assertTrue(overwrites[guild.default_role].view_channel)
-                self.assertIsNone(overwrites[member].view_channel)
+                self.assertTrue(overwrites[member].view_channel)
 
     async def test_setup_command_is_guild_only_and_needs_no_special_permissions(self):
         bot = discord.Bot()
         bot.add_cog(QuickChannels(bot))
         command = next(command for command in bot.pending_application_commands if command.name == "setup")
         data = command.to_dict()
+        self.assertEqual(data["description"], "Configure your member settings")
         self.assertNotIn("default_member_permissions", data)
         self.assertEqual(data["contexts"], [discord.InteractionContextType.guild.value])
         self.assertNotIn("channel", {command.name for command in bot.pending_application_commands})
@@ -264,6 +286,8 @@ class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
                             {"public", "regulars", "private"},
                         )
                         self.assertTrue(all(item.get("description") for item in select["options"]))
+                        regulars = next(item for item in select["options"] if item["value"] == "regulars")
+                        self.assertEqual(regulars["description"], "Visible to regulars")
                         self.assertEqual(
                             [item["value"] for item in select["options"] if item.get("default")], [current]
                         )
@@ -294,20 +318,12 @@ class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
             with patch.object(db, "DB_PATH", Path(directory) / "bot.db"):
                 db.init_db()
                 config_store.set_quick_channel_config(1, 2, 3)
-                guild = MagicMock()
-                guild.id = 1
-                guild.me.top_role.is_default.return_value = False
-                guild.get_channel.return_value = MagicMock(spec=discord.CategoryChannel)
-                guild.create_voice_channel = AsyncMock(return_value=SimpleNamespace(id=4))
-                member = MagicMock()
-                member.id = 10
-                member.guild = guild
-                member.display_name = "Member"
-                member.move_to = AsyncMock()
+                guild, member, _, inherited, channels = self.make_voice_setup()
                 cog = QuickChannels(MagicMock())
                 config_store.set_quick_channel_visibility(1, 10, "regulars")
                 regulars_role = MagicMock(spec=discord.Role)
                 regulars_role.is_default.return_value = False
+                inherited[regulars_role] = discord.PermissionOverwrite(connect=False, read_message_history=False)
                 config_store.set_regulars_role(1, 99)
                 guild.get_role.return_value = regulars_role
 
@@ -315,23 +331,26 @@ class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
                     await cog.on_voice_state_update(
                         member, SimpleNamespace(channel=None), SimpleNamespace(channel=SimpleNamespace(id=2))
                     )
-                    return guild.create_voice_channel.await_args.kwargs["overwrites"]
+                    return channels[-1].applied
 
                 overwrites = await create()
                 guild.get_role.assert_called_with(99)
-                self.assertFalse(overwrites[guild.default_role].view_channel)
-                self.assertIsNone(overwrites[guild.default_role].connect)
+                self.assertNotIn(guild.default_role, overwrites)
+                self.assertFalse(inherited[guild.default_role].view_channel)
                 self.assertTrue(overwrites[member].view_channel)
-                self.assertTrue(overwrites[member].connect)
+                self.assertIsNone(overwrites[member].connect)
                 self.assertTrue(overwrites[regulars_role].view_channel)
-                self.assertTrue(overwrites[regulars_role].connect)
+                self.assertFalse(overwrites[regulars_role].connect)
+                self.assertTrue(overwrites[regulars_role].read_message_history)
                 self.assertIsNone(overwrites[regulars_role].manage_channels)
 
                 guild.get_role.return_value = guild.me.top_role
                 overwrites = await create()
                 self.assertTrue(overwrites[guild.me.top_role].manage_channels)
+                self.assertTrue(overwrites[guild.me.top_role].manage_roles)
                 self.assertTrue(overwrites[guild.me.top_role].view_channel)
-                self.assertTrue(overwrites[guild.me.top_role].connect)
+                self.assertIsNone(overwrites[guild.me.top_role].connect)
+                self.assertTrue(overwrites[guild.me.top_role].read_message_history)
 
                 for role_id, resolved_role in ((None, None), (99, None), (99, guild.default_role)):
                     with self.subTest(role_id=role_id, resolved_role=resolved_role):
@@ -340,11 +359,99 @@ class QuickChannelEventTest(unittest.IsolatedAsyncioTestCase):
                         guild.default_role.is_default.return_value = True
                         with self.assertLogs("cogs.quick_channels", level="WARNING"):
                             overwrites = await create()
-                        self.assertEqual(set(overwrites), {guild.default_role, member, guild.me.top_role})
-                        self.assertFalse(overwrites[guild.default_role].view_channel)
-                        self.assertIsNone(overwrites[guild.default_role].connect)
+                        self.assertEqual(set(overwrites), {member})
+                        self.assertFalse(inherited[guild.default_role].view_channel)
                         self.assertTrue(overwrites[member].view_channel)
-                        self.assertTrue(overwrites[member].connect)
+                        self.assertIsNone(overwrites[member].connect)
+
+    async def test_invalid_category_is_rejected_before_channel_creation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(db, "DB_PATH", Path(directory) / "bot.db"):
+                db.init_db()
+                config_store.set_quick_channel_config(1, 2, 3)
+                guild, member, category, inherited, _ = self.make_voice_setup()
+                cog = QuickChannels(MagicMock())
+                for missing in ("visibility", "manage_roles"):
+                    with self.subTest(missing=missing):
+                        inherited[guild.default_role].view_channel = missing == "visibility"
+                        category.permissions_for.return_value.manage_roles = missing != "manage_roles"
+                        with self.assertLogs("cogs.quick_channels", level="ERROR"):
+                            await cog.on_voice_state_update(
+                                member, SimpleNamespace(channel=None),
+                                SimpleNamespace(channel=SimpleNamespace(id=2)),
+                            )
+                guild.create_voice_channel.assert_not_awaited()
+                member.move_to.assert_not_awaited()
+
+    async def test_failed_overwrite_deletes_incomplete_channel_without_moving_creator(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(db, "DB_PATH", Path(directory) / "bot.db"):
+                db.init_db()
+                config_store.set_quick_channel_config(1, 2, 3)
+                guild, member, _, _, channels = self.make_voice_setup()
+                original_create = guild.create_voice_channel.side_effect
+
+                async def failing_create(**kwargs):
+                    channel = await original_create(**kwargs)
+                    channel.set_permissions.side_effect = discord.Forbidden(
+                        SimpleNamespace(status=403, reason="Forbidden"), "Permission denied"
+                    )
+                    return channel
+
+                guild.create_voice_channel.side_effect = failing_create
+                with self.assertLogs("cogs.quick_channels", level="ERROR"):
+                    await QuickChannels(MagicMock()).on_voice_state_update(
+                        member, SimpleNamespace(channel=None), SimpleNamespace(channel=SimpleNamespace(id=2))
+                    )
+                channels[0].delete.assert_awaited_once()
+                member.move_to.assert_not_awaited()
+                self.assertFalse(quick_channel_store.is_quick_channel(1, channels[0].id))
+
+    async def test_unexpected_inheritance_deletes_channel_before_applying_overwrites(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(db, "DB_PATH", Path(directory) / "bot.db"):
+                db.init_db()
+                config_store.set_quick_channel_config(1, 2, 3)
+                guild, member, _, _, channels = self.make_voice_setup()
+                original_create = guild.create_voice_channel.side_effect
+
+                async def unsynced_create(**kwargs):
+                    channel = await original_create(**kwargs)
+                    channel.overwrites_for.side_effect = lambda target: discord.PermissionOverwrite()
+                    return channel
+
+                guild.create_voice_channel.side_effect = unsynced_create
+                with self.assertLogs("cogs.quick_channels", level="ERROR"):
+                    await QuickChannels(MagicMock()).on_voice_state_update(
+                        member, SimpleNamespace(channel=None), SimpleNamespace(channel=SimpleNamespace(id=2))
+                    )
+                channels[0].set_permissions.assert_not_awaited()
+                channels[0].delete.assert_awaited_once()
+                member.move_to.assert_not_awaited()
+                self.assertFalse(quick_channel_store.is_quick_channel(1, channels[0].id))
+
+    async def test_failed_cleanup_keeps_incomplete_channel_tracked(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(db, "DB_PATH", Path(directory) / "bot.db"):
+                db.init_db()
+                config_store.set_quick_channel_config(1, 2, 3)
+                guild, member, _, _, channels = self.make_voice_setup()
+                original_create = guild.create_voice_channel.side_effect
+
+                async def failing_create(**kwargs):
+                    channel = await original_create(**kwargs)
+                    error = discord.Forbidden(SimpleNamespace(status=403, reason="Forbidden"), "Permission denied")
+                    channel.set_permissions.side_effect = error
+                    channel.delete.side_effect = error
+                    return channel
+
+                guild.create_voice_channel.side_effect = failing_create
+                with self.assertLogs("cogs.quick_channels", level="ERROR"):
+                    await QuickChannels(MagicMock()).on_voice_state_update(
+                        member, SimpleNamespace(channel=None), SimpleNamespace(channel=SimpleNamespace(id=2))
+                    )
+                self.assertTrue(quick_channel_store.is_quick_channel(1, channels[0].id))
+                member.move_to.assert_not_awaited()
 
     async def test_missing_bot_member_does_not_create_channel(self):
         with tempfile.TemporaryDirectory() as directory:

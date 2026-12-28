@@ -9,13 +9,16 @@ A Discord bot with dynamic voice channels and invite conversion analytics.
 - 📈 Real-time conversion metrics
 - 📣 Scheduled event announcements with reusable templates
 
-Quick channels give their creator **Move Members** and **Manage Channels**. The bot's
-highest role also receives **View Channel**, **Connect**, and **Manage Channels**; if that
-role is `@everyone`, the permissions are granted to the bot directly instead.
+Quick channels inherit their category's permissions, then give their creator **View Channel**,
+**Read Message History**, **Move Members**, and **Manage Channels**. The category must deny `@everyone`
+**View Channel** and give the bot **View Channel**, **Manage Channels**, and **Manage
+Permissions**. **Connect** remains governed by inherited permissions. If the category is
+misconfigured or channel setup fails, the bot logs an error and does not move the creator.
 New quick channels are public by default. Each user can change their own default per server
 with the visibility dropdown in `/setup`; this affects future
-channels only. Regulars channels deny **View Channel** to `@everyone` and allow the
-configured regulars role to view and connect. If the role is unset or deleted, they are
+channels only. Public channels allow `@everyone` **View Channel** and **Read Message History**.
+Regulars channels deny **View Channel** to `@everyone` and allow the configured regulars
+role **View Channel** and **Read Message History**. If the role is unset or deleted, they are
 created as private channels and the bot logs a warning. Users with Administrator or an
 explicit allow may still be able to see restricted channels.
 
@@ -92,7 +95,7 @@ Join events are not stored locally.
 - `/vcusers` - Show users in your current voice channel
 - `/config quickchannel <channel> <category>` - Set the join channel and category for temporary voice channels
 - `/config regulars [role]` - Set the regulars role, or clear it by omitting the role
-- `/setup` - Choose public, regulars, or private visibility for your future quick channels
+- `/setup` - Configure your member settings, including quick channel visibility
 - `/config announcements <channel>` - Set a text or Announcement channel for this server
 - `/template create <name>` - Create an empty template
 - `/template role add <name> <role>` - Add a role to ping
